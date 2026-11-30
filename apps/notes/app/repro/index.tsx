@@ -31,6 +31,16 @@ const screens = [
     about: 'IconButton and Menu as header buttons, beside a Pressable',
   },
   {
+    slug: 'header-menu',
+    name: 'One Menu in a pushed header',
+    about: 'Nothing else nitro-ui on the screen',
+  },
+  {
+    slug: 'body-menu',
+    name: 'One Menu in a pushed body',
+    about: 'The same Menu, below the header',
+  },
+  {
     slug: 'frozen',
     name: 'A screen behind another',
     about: 'Push a screen, come back: does the first screen still draw?',

@@ -28,9 +28,6 @@ export default function RootLayout() {
               // Android keeps its own Material app bar.
               headerLargeTitle: Platform.OS === 'ios',
               headerShadowVisible: false,
-              // A screen whose rows are native controls does not come back from
-              // being frozen while it is in the background: it returns blank.
-              freezeOnBlur: false,
               contentStyle: { backgroundColor: colors.background },
             }}
           >
