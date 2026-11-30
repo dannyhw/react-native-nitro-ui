@@ -1,5 +1,4 @@
 const path = require('node:path');
-const exclusionList = require('metro-config/src/defaults/exclusionList');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const projectRoot = __dirname;

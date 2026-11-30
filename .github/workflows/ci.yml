@@ -109,6 +109,50 @@ jobs:
           NITRO_UI_ANDROID_JVM_TESTS: '1'
         run: bash scripts/native-tests-android.sh
 
+  # The example app under `apps/` consumes the library from this repository's
+  # source, so its debug APK is what says a library change cannot break a real
+  # app's native build. The app's typecheck and lint are already in `checks`.
+  build-notes-android:
+    name: Build notes app (Android)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Setup JDK
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Accept Android SDK licenses
+        run: /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-provider: basic
+          cache-read-only: false
+
+      # The same command here and locally: `expo prebuild` writes the native
+      # project, then Gradle builds the debug APK.
+      - name: Build debug APK
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx6g'
+          NITRO_UI_CCACHE: '0'
+        run: bun run --cwd apps/notes build:android
+
+      - name: Upload APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: notes-app-debug-apk
+          path: apps/notes/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
   # A release build catches codegen/dex/R8 problems that a debug build tolerates.
   build-android-release:
     name: Build Android (release)

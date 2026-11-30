@@ -27,6 +27,7 @@ export const icons = {
     ios: 'line.3.horizontal.decrease',
     android: require('../assets/icons/sort.xml'),
   },
+  flask: { ios: 'testtube.2', android: require('../assets/icons/flask.xml') },
   rename: { ios: 'pencil', android: require('../assets/icons/compose.xml') },
 } as const satisfies Record<string, { ios: string; android: AndroidIconProp }>;
 
