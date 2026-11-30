@@ -164,7 +164,8 @@
     ".",
     "example",
     "bench",
-    "bench/modules/bench-probe"
+    "bench/modules/bench-probe",
+    "apps/*"
   ],
   "react-native-builder-bob": {
     "source": "src",

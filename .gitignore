@@ -133,3 +133,11 @@ docs/tasks/*/mutations.json
 docs/tasks/**/*.png
 docs/tasks/**/*.jpg
 docs/tasks/**/*.jpeg
+
+# The example apps under `apps/` are Expo apps without native projects:
+# `expo prebuild` regenerates `ios/` and `android/`, and the toolchain on another
+# machine or a CI runner is not what this repo wants to pin.
+apps/*/ios
+apps/*/android
+apps/*/.expo
+apps/*/expo-env.d.ts

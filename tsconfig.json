@@ -1,17 +1,27 @@
 {
   // Explicit program: `tsc` must not pick up a future `bench/` app (its own
-  // tsconfig configures it) or build output. `example/` is typechecked with the
-  // library, which is why the `paths` mapping above exists.
+  // tsconfig configures it) or build output. `example/` and `apps/notes` are
+  // typechecked with the library, which is why the `paths` mapping above exists.
   // `scripts/smoke` is the consumer-facing API contract (App.tsx renders every
   // export once), so a rename must break `bun run check`, not a smoke run.
   "include": [
     "src",
+    "apps/notes",
     "example/src",
     "example/__tests__",
     "example/e2e",
     "scripts/smoke"
   ],
-  "exclude": ["node_modules", "**/node_modules", "lib", "bench", "docs"],
+  "exclude": [
+    "node_modules",
+    "**/node_modules",
+    "lib",
+    "bench",
+    "docs",
+    "apps/*/ios",
+    "apps/*/android",
+    "apps/*/.expo"
+  ],
   "compilerOptions": {
     "rootDir": ".",
     "paths": {

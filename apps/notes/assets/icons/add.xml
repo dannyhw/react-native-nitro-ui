@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original geometric artwork for this example app: nitro-ui draws an Android
+     icon from a vector drawable the app owns, and ships none of its own. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#FF000000"
+      android:pathData="M11,4 h2 v7 h7 v2 h-7 v7 h-2 v-7 h-7 v-2 h7 Z" />
+</vector>
