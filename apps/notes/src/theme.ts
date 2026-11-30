@@ -27,7 +27,14 @@ export const colors = {
 export const styles = StyleSheet.create({
   screen: { flex: 1 },
   searchRow: { paddingHorizontal: 16, paddingVertical: 6 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    // The development client's floating tools button sits over the app bar's
+    // right end, so in development the header's own buttons step aside for it.
+    paddingEnd: __DEV__ ? 60 : 0,
+  },
   sectionHeader: {
     paddingHorizontal: 16,
     paddingTop: 16,

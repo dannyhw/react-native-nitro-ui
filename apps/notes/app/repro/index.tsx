@@ -31,6 +31,11 @@ const screens = [
     about: 'IconButton and Menu as header buttons, beside a Pressable',
   },
   {
+    slug: 'frozen',
+    name: 'A screen behind another',
+    about: 'Push a screen, come back: does the first screen still draw?',
+  },
+  {
     slug: 'multi-line-editor',
     name: 'Multi-line field in a fixed box',
     about: 'TextField multiline against RN TextInput, both flex: 1',
