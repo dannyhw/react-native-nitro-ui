@@ -14,15 +14,45 @@
     },
     "android": {
       "package": "com.nitroui.notes",
-      "reactNativeArchitectures": ["arm64-v8a"],
+      "reactNativeArchitectures": [
+        "arm64-v8a"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0E1116"
       },
       "predictiveBackGestureEnabled": false
     },
-    "plugins": ["expo-router", "expo-sqlite"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite"
+    ],
     "experiments": {
       "typedRoutes": false
+    },
+    "autolinking": {
+      "searchPaths": [
+        "../../node_modules"
+      ]
+    },
+    "install": {
+      "exclude": [
+        "expo",
+        "expo-constants",
+        "expo-dev-client",
+        "expo-linking",
+        "expo-router",
+        "expo-sqlite",
+        "expo-status-bar",
+        "expo-symbols",
+        "expo-system-ui",
+        "react",
+        "react-native",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-worklets"
+      ]
     }
   }
 }
