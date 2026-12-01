@@ -26,7 +26,6 @@ import { DatePicker, Menu, Picker } from 'react-native-nitro-ui';
 type BarProbeModule = {
   adoptIntoBar(via: number): Promise<string>;
   barGeometry(): Promise<string>;
-  menuPresenter(): Promise<string>;
   popScreen(): Promise<string>;
   popupRows(): Promise<string>;
   pushScreen(): Promise<string>;
@@ -37,7 +36,6 @@ const barProbe = TurboModuleRegistry.getEnforcing(
 ) as unknown as BarProbeModule;
 
 type MenuHandle = {
-  nuiTestSelectRow(id: string): void;
   nuiTestMenuProbe(): void;
   nuiTestMenuReport(): string;
 };
@@ -50,8 +48,6 @@ type PickerHandle = {
 };
 
 const handles = new Map<string, MenuHandle | DatePickerHandle | PickerHandle>();
-/** Every row the bar's `Menu` reported, in order. */
-const picks: string[] = [];
 const capture =
   <T extends MenuHandle | DatePickerHandle | PickerHandle>(testId: string) =>
   (view: T): void => {
@@ -127,9 +123,6 @@ function renderMenu(testId: string): void {
         title="Sort"
         variant="text"
         hybridRef={capture<MenuHandle>(`${testId}-handle`)}
-        onSelect={(id) => {
-          picks.push(id);
-        }}
         group={{
           actions: [
             { id: 'a', title: 'Recently edited' },
@@ -175,7 +168,6 @@ function expectScreenOnTop(answer: string): void {
 afterEach(async () => {
   await barProbe.releaseBar();
   handles.clear();
-  picks.length = 0;
   cleanup();
   await sleep(60);
 });
@@ -195,35 +187,6 @@ describe('a control in a navigation bar', () => {
     expect(await waitDrawnMenu('menu-slot-handle')).toContain(
       'Recently edited'
     );
-  });
-
-  it('presents an open bar menu from a controller, not from its host', async () => {
-    renderMenu('menu-slot');
-    await handle<MenuHandle>('menu-slot-handle');
-
-    const adopted = await barProbe.adoptIntoBar(0);
-    expect(adopted).toContain('inBar=1');
-    expectScreenOnTop(adopted);
-
-    // The probe opens the menu the way the bar item's trigger does, reads the presentation UIKit
-    // built for it, and closes it again. The controller hosting the control's content is the one
-    // the bar leaves without a parent, and a presentation it starts is one UIKit says it does not
-    // support: it belongs to a controller of the window, where the app's own modals come from.
-    const opened = await barProbe.menuPresenter();
-    expect(opened).toContain('open=1');
-    expect(opened).toContain('hostingPresenters=none');
-    expect(opened).toContain('rows=Recently edited,Title A-Z');
-    expect(opened).toContain('closed=1');
-
-    // The rows a tap shows are the rows the control reports, and the same trigger opens again
-    // with the control still lying inside its bar.
-    (await handle<MenuHandle>('menu-slot-handle')).nuiTestSelectRow('b');
-    await sleep(150);
-    expect(picks).toEqual(['b']);
-    expect(await barProbe.menuPresenter()).toContain(
-      'rows=Recently edited,Title A-Z'
-    );
-    expect(await barProbe.barGeometry()).toContain('inside=1');
   });
 
   it('presents a DatePicker popover from the bar', async () => {

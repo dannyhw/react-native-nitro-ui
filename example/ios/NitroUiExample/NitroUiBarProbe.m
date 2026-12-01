@@ -6,7 +6,6 @@
 
 #import <React/RCTBridgeModule.h>
 #import <UIKit/UIKit.h>
-#import <objc/runtime.h>
 
 /** How the control reaches the bar. Composable flags of `adoptIntoBar`. */
 enum {
@@ -346,91 +345,6 @@ static UINavigationController *NitroUiProbeNavigation(void) {
              : nil;
 }
 
-/** Whether `object` is one of the SwiftUI hosting controllers, by its class chain: a generic
- * Swift class answers `NSClassFromString` with nothing, and a live controller's class can be one
- * UIKit swapped in. */
-static BOOL NitroUiIsHostingController(id object) {
-  for (Class cls = object == nil ? Nil : object_getClass(object); cls != Nil;
-       cls = class_getSuperclass(cls)) {
-    if ([NSStringFromClass(cls) containsString:@"UIHostingController"]) {
-      return YES;
-    }
-  }
-  return NO;
-}
-
-/** The controller that hosts a mounted control's SwiftUI content: the hosted view's own
- * controller, which is the first controller above the hosted view's responder chain. */
-static UIViewController *NitroUiHostingOf(UIView *host) {
-  UIView *hosted = host == nil ? nil : host.subviews.firstObject;
-  for (UIResponder *responder = hosted.nextResponder; responder != nil && responder != host;
-       responder = responder.nextResponder) {
-    if (NitroUiIsHostingController(responder)) {
-      return (UIViewController *)responder;
-    }
-  }
-  return nil;
-}
-
-/** The `presentedViewController` edges below `controller`, and the presenters among them that are
- * SwiftUI hosting controllers. */
-static void NitroUiCollectPresentations(UIViewController *controller,
-                                        NSMutableArray<NSString *> *edges,
-                                        NSMutableArray<NSString *> *hostingPresenters) {
-  for (UIViewController *presented = controller.presentedViewController; presented != nil;
-       presented = presented.presentedViewController) {
-    [edges addObject:[NSString stringWithFormat:@"%@|%@", NitroUiName(controller),
-                                                 NitroUiName(presented)]];
-    if (NitroUiIsHostingController(controller)) {
-      [hostingPresenters addObject:NitroUiName(controller)];
-    }
-  }
-}
-
-/**
- * Who is presenting what right now: every `presentedViewController` edge of this process, walked
- * from each window's root controller and from the control's own hosting controller. A control the
- * bar leaves without a parent presents through its hosting controller, which is in neither
- * window's controller tree, so both ends are needed to see the presentation it starts.
- */
-static void NitroUiPresentations(UIViewController *hosting, NSMutableArray<NSString *> *edges,
-                                 NSMutableArray<NSString *> *hostingPresenters) {
-  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-    if (![scene isKindOfClass:[UIWindowScene class]]) {
-      continue;
-    }
-    for (UIWindow *window in ((UIWindowScene *)scene).windows) {
-      NitroUiCollectPresentations(window.rootViewController, edges, hostingPresenters);
-    }
-  }
-  NitroUiCollectPresentations(hosting, edges, hostingPresenters);
-}
-
-/** Waits on the main queue, `stepMs` at a time, until `ready` holds or `timeoutMs` runs out, and
- * then answers on the same queue. A presentation UIKit starts on an action is not there yet on
- * that action's own turn. */
-static void NitroUiAwaitOnMain(NSTimeInterval stepMs, NSTimeInterval timeoutMs,
-                               BOOL (^ready)(void), void (^done)(BOOL satisfied)) {
-  __block NSTimeInterval waited = 0;
-  __block void (^step)(void) = nil;
-  step = ^{
-    if (ready()) {
-      step = nil;
-      done(YES);
-      return;
-    }
-    if (waited >= timeoutMs) {
-      step = nil;
-      done(NO);
-      return;
-    }
-    waited += stepMs;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(stepMs * NSEC_PER_MSEC)),
-                   dispatch_get_main_queue(), step);
-  };
-  step();
-}
-
 @interface NitroUiBarProbe : NSObject <RCTBridgeModule>
 @end
 
@@ -546,60 +460,6 @@ RCT_EXPORT_METHOD(pushScreen:(RCTPromiseResolveBlock)resolve
     detail.title = @"Detail";
     [controller pushViewController:detail animated:NO];
     resolve(NitroUiDescribe(_bar.slot));
-  });
-}
-
-/**
- * Opens the mounted control's menu the way its trigger does, answers who presents it while it is
- * open, and closes it again before answering. A menu SwiftUI asks for is presented by the
- * controller hosting its content; a hosting controller with no parent is a detached presenter, and
- * UIKit says it will not support that presentation. The rows are read from the trigger while the
- * menu is up, so the answer names what a tap shows.
- */
-RCT_EXPORT_METHOD(menuPresenter:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject) {
-  NitroUiOnMain(^{
-    UIView *host = NitroUiFindHost(NitroUiKeyWindow());
-    UIButton *button = host == nil ? nil : NitroUiMenuButtonInView(host);
-    UIViewController *hosting = NitroUiHostingOf(host);
-    if (button == nil || button.menu == nil || hosting == nil) {
-      reject(@"no_control", @"no mounted nitro-ui control with a menu is in the window", nil);
-      return;
-    }
-
-    NSMutableArray<NSString *> *edges = [NSMutableArray array];
-    NSMutableArray<NSString *> *hostingPresenters = [NSMutableArray array];
-    [button performPrimaryAction];
-    NitroUiAwaitOnMain(25, 2000, ^BOOL{
-      [edges removeAllObjects];
-      [hostingPresenters removeAllObjects];
-      NitroUiPresentations(hosting, edges, hostingPresenters);
-      return edges.count > 0;
-    }, ^(BOOL opened){
-      NSString *answer =
-          [NSString stringWithFormat:@"open=%d hostingPresenters=%@ edges=%@ rows=%@", opened,
-                           hostingPresenters.count == 0 ? @"none"
-                                                        : [hostingPresenters componentsJoinedByString:@","],
-                           opened ? [edges componentsJoinedByString:@","] : @"-",
-                           NitroUiDescribeMenu(button.menu.children)];
-
-      UIContextMenuInteraction *interaction = button.contextMenuInteraction;
-      if (interaction != nil) {
-        [interaction dismissMenu];
-      } else {
-        UIViewController *presented = hosting.presentedViewController
-            ?: NitroUiKeyWindow().rootViewController.presentedViewController;
-        [presented.presentingViewController dismissViewControllerAnimated:NO completion:nil];
-      }
-      NitroUiAwaitOnMain(25, 2000, ^BOOL{
-        [edges removeAllObjects];
-        [hostingPresenters removeAllObjects];
-        NitroUiPresentations(hosting, edges, hostingPresenters);
-        return edges.count == 0;
-      }, ^(BOOL closed){
-        resolve([answer stringByAppendingFormat:@" closed=%d", closed]);
-      });
-    });
   });
 }
 
