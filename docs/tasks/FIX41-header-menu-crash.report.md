@@ -23,9 +23,12 @@ UINavigationController`; the root controller's view _does_ hold the control, whi
 hold the view" was never the question the old walk asked. UIKit asks for the _nearest_ owner.
 
 Containment now asks that question: the walk returns the nearest responder whose view holds the
-host, in the host's window. So containment drops the navigation and tab skip — a navigation
-controller that owns the bar is exactly the parent UIKit will take — while a control in a screen
-body is unchanged: its own controller owns its view and is nearer in the chain than the navigation
+host, in the host's window — the controller UIKit accepts a child under, and no other. Round two
+found that naming that parent is not free for every owner: a navigation controller's children *are*
+its screens, so adopting a bar item there is a push. The owner is therefore asked a second question,
+and a controller that holds its content through its children (navigation, tab, split) adopts nothing
+— the control stays uncontained and presents through the fallback. For a control in a screen body
+nothing changed: its own controller owns its view and is nearer in the chain than the navigation
 controller above it. The skip survives where it was always sound: the fallback presenter when nothing
 owns the view. Presenting cannot contradict the view tree the way `addChild` can, so
 the nearest controller in the window answers it.
@@ -43,12 +46,34 @@ let an earlier draft of this test pass on `main` while it moved nothing into the
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `493fd8583289` | 56.5 s | start 5.0 / med 9.7 / max 10.5 |
-| `harness:ios` | **PASS** | 636 tests / 33 suites + isolated 6 tests / 3 suites | `493fd8583289` (harness:ios digest) | 20 m 52 s | start 12.0 / med 9.4 / max 34.8 |
-| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `493fd8583289` (harness:android digest) | 19 m 01 s | start 12.0 / med 9.3 / max 34.8 |
+| `check` | **PASS** | 2307 tests / 107 suites | `d4bd0bf6bda8` | 54.0 s | start 4.3 / med 7.3 / max 9.2 |
+| `harness:ios` | **PASS** | 638 tests / 33 suites + isolated 6 tests / 3 suites | `d4bd0bf6bda8` (harness:ios digest) | 14 m 40 s | start 3.3 / med 4.7 / max 7.8 |
+| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `d4bd0bf6bda8` (harness:android digest) | 18 m 31 s | start 5.8 / med 4.7 / max 17.2 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |
-| `harness:ios:NavigationBar` | stale | 0 tests / 1 suites | ea315723c350 (not this tree) | 10.3 s | start 7.5 / med 7.8 / max 8.1 |
+| `harness:ios:NavigationBar` | **PASS** | 8 tests / 1 suites | `d4bd0bf6bda8` (harness:ios digest) | 12.4 s | start 5.3 / med 5.1 / max 5.3 |
+| `harness:ios:NavigationBar:-t:draws%20a%20Menu` | stale | 1 failed of 8 tests / 1 suites | 021f5c0bc890 (not this tree) | 11.5 s | start 5.1 / med 5.7 / max 6.3 |
+| `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Clands%20a%20pop%20back` | stale | 8 tests / 1 suites | db7daf99c9ed (not this tree) | 10.0 s | start 3.7 / med 3.8 / max 3.9 |
+| `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Copens%20a%20Picker%20popup` | stale | 0 tests / 1 suites | db7daf99c9ed (not this tree) | 9.8 s | start 3.9 / med 4.5 / max 5.1 |
+| `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Cpresents%20a%20DatePicker%7CPicker%20popup%7Cwrapper%20of%20iOS%2026%7Cout%20of%20its%20controller` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 12.0 s | start 11.9 / med 11.3 / max 11.9 |
+| `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Ctaken%20away` | stale | 8 tests / 1 suites | db7daf99c9ed (not this tree) | 11.0 s | start 5.1 / med 5.7 / max 6.2 |
+| `harness:ios:NavigationBar:-t:entered%20the%20window%20inside%20the%20bar` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.1 s | start 18.1 / med 18.7 / max 19.4 |
+| `harness:ios:NavigationBar:-t:lands%20a%20pop%20back` | stale | 8 tests / 1 suites | 021f5c0bc890 (not this tree) | 10.0 s | start 4.5 / med 4.5 / max 4.5 |
+| `harness:ios:NavigationBar:-t:lands%20a%20pop%20back%7Ctab%20controller%7Ctaken%20away%20and%20put%20back` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 11.0 s | start 10.6 / med 10.5 / max 10.6 |
+| `harness:ios:NavigationBar:-t:leaves%20a%20bar%20item%20out` | stale | 1 failed of 8 tests / 1 suites | 021f5c0bc890 (not this tree) | 9.9 s | start 5.0 / med 5.2 / max 5.5 |
+| `harness:ios:NavigationBar:-t:leaves%20a%20control%20in%20a%20tab` | stale | 0 tests / 1 suites | fb166fe8ffcf (not this tree) | 9.9 s | start 5.2 / med 5.1 / max 5.2 |
+| `harness:ios:NavigationBar:-t:opens%20a%20Picker%20popup` | stale | 9 tests / 1 suites | fb166fe8ffcf (not this tree) | 9.9 s | start 5.8 / med 5.6 / max 5.8 |
+| `harness:ios:NavigationBar:-t:out%20of%20its%20controller` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.2 s | start 15.8 / med 14.8 / max 15.8 |
+| `harness:ios:NavigationBar:-t:own%20tree%20out%20of%20its%20tabs` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.0 s | start 11.9 / med 11.8 / max 11.9 |
+| `harness:ios:NavigationBar:-t:Picker%20popup%7Cwrapper%20of%20iOS%2026` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 11.0 s | start 8.2 / med 8.7 / max 9.2 |
+| `harness:ios:NavigationBar:-t:presents%20a%20DatePicker%20popover` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.3 s | start 17.5 / med 17.8 / max 18.1 |
+| `harness:ios:NavigationBar:-t:tab%20controller%7Ctaken%20away%20and%20put%20back` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 11.3 s | start 9.2 / med 8.7 / max 9.2 |
+| `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.1 s | start 11.7 / med 12.0 / max 12.3 |
+| `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7Cdraws%20a%20Menu%7CPicker%20popup%7Ctab%20controller%7Clands%20a%20pop%20back` | stale | 0 tests / 1 suites | 4cf348f787fb (not this tree) | 10.4 s | start 6.4 / med 6.3 / max 6.4 |
+| `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7Cdraws%20a%20Menu%7Ctab%20controller` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 11.0 s | start 6.1 / med 6.2 / max 6.3 |
+| `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7CPicker%20popup` | stale | 0 tests / 1 suites | 4cf348f787fb (not this tree) | 10.0 s | start 6.9 / med 7.6 / max 8.4 |
+| `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7Ctab%20controller` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 10.9 s | start 6.3 / med 6.3 / max 6.3 |
+| `harness:ios:NavigationBar:-t:wrapper%20of%20iOS%2026` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.2 s | start 17.5 / med 16.6 / max 17.5 |
 
 `need --for review`: need: review is satisfied on this code tree.
 
@@ -87,3 +112,37 @@ let an earlier draft of this test pass on `main` while it moved nothing into the
 - The re-anchor on a superview change was built and dropped: every move into or out of a bar crosses
   a window boundary here, so `didMoveToWindow` already re-derives containment, and no test could
   reach the case the override covered.
+  Measured on the way: a control moved between two containers inside one window keeps the container
+  it chose entering the window.
+- An uncontained bar item hands SwiftUI a presenter with no parent, and iOS 27 logs it: `Presenting
+  view controller <_UIContextMenuActionsOnlyViewController> from detached view controller
+  <UIHostingController<…MenuContent__>> is not supported … will become a hard exception in a future
+  release`. The menu still draws with the right rows. A container that can adopt a bar item without
+  becoming its content — react-native-screens' own screen controller, perhaps — is the open question.
+
+## Fix round 1
+
+M1 and N2, in `ios/core/NitroSwiftUIHost.swift`: an owner holding its content through its children —
+navigation, tab, split — adopts nothing, so the host stays uncontained and
+`containingViewController` answers `findPresentingViewController()`; detach checks the child
+relationship before trusting its record. The doc comments and the claim above follow.
+
+M2: the probe reports `stack=`/`top=`, and every bar test asserts the probe's screen stays on top. A
+new test pops a pushed controller and expects that screen back. `Menu` and `DatePicker` still open
+there; the Picker's popup was built, then dropped for breaking the next test's unmount, so its test
+keeps the rows its trigger carries.
+
+Not done: the `UITabBarController` variant — built twice, the uncontained control in a tab
+controller's tree dies in `unmountChildComponentView:`, leaving the tab and split branches untested.
+The push/pop test passes on the head under review too: UIKit's own push drops the `addChild`
+entry, so it guards rather than proves.
+
+Red proofs, `harness:ios -- NavigationBar` on `a0dd2263`'s host file:
+
+- `draws a Menu in the bar and opens its menu` -> `stack=1 top=NitroUiProbeScreen` -> red on
+  `'… owner=UINavigationController container=UINavigationController … stack=2 top=…UIHostingController…`
+  with the hosting controller on top — and `container=none`, the other new assertion, red on the same
+  answer, in `leaves a bar item out of its controller's content`.
+- whole file -> the suite green on `a0dd2263` dies in `releaseBar`, whose new pop-to-root pops the
+  contained control off the stack: `Attempt to unmount a view which is mounted inside a different
+  view`.
