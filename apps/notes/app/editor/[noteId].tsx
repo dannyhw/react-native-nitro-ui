@@ -21,13 +21,14 @@ import { icons } from '../../src/icons';
 import { noteTitle } from '../../src/model';
 import { MoveSheet } from '../../src/sheets';
 import { useNotes } from '../../src/store';
-import { colors, styles } from '../../src/theme';
+import { styles, useColors } from '../../src/theme';
 
 const AUTOSAVE_AFTER_MS = 500;
 
 export default function EditorScreen() {
   const { noteId } = useLocalSearchParams<{ noteId: string }>();
   const router = useRouter();
+  const colors = useColors();
   const {
     ready,
     noteById,

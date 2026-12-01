@@ -22,7 +22,7 @@ import {
 import { NoteRow } from '../../src/note-row';
 import { MoveSheet } from '../../src/sheets';
 import { useNotes } from '../../src/store';
-import { colors, styles } from '../../src/theme';
+import { styles, useColors } from '../../src/theme';
 
 type Section = { title: string | null; data: Note[] };
 
@@ -30,6 +30,7 @@ export default function NotesListScreen() {
   const { folderId } = useLocalSearchParams<{ folderId: string }>();
   const router = useRouter();
   const store = useNotes();
+  const colors = useColors();
   const {
     notes,
     folders,

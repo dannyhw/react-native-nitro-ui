@@ -2,27 +2,47 @@ import {
   Platform,
   PlatformColor,
   StyleSheet,
+  useColorScheme,
   type ColorValue,
 } from 'react-native';
 
 /**
- * The colours the platform already has, so light and dark appearance and a user's
- * Material You palette come through without an app palette of its own. Only React
- * Native views take these: a nitro-ui control draws its own platform colours.
+ * The colours the app paints its own React Native views with. A nitro-ui control
+ * draws its own platform colours, so it never sees these.
  */
-function semantic(iosName: string, androidAttr: string): ColorValue {
-  return PlatformColor(Platform.OS === 'ios' ? iosName : androidAttr);
-}
+/** UIKit's semantic colours: they follow the appearance without an app choice. */
+const iosColors = {
+  background: PlatformColor('systemBackground'),
+  text: PlatformColor('label'),
+  secondaryText: PlatformColor('secondaryLabel'),
+} satisfies Record<string, ColorValue>;
 
-export const colors = {
-  background: semantic('systemBackground', '?attr/colorSurface'),
-  surface: semantic(
-    'secondarySystemBackground',
-    '?attr/colorSurfaceContainerHigh'
-  ),
-  text: semantic('label', '?attr/colorOnSurface'),
-  secondaryText: semantic('secondaryLabel', '?attr/colorOnSurfaceVariant'),
-} as const;
+/**
+ * The Material 3 baseline palette as hexes. The app's generated Android theme is
+ * an AppCompat one, which defines no `colorSurface`-style attribute, and
+ * react-native-screens resolves a screen background with no activity theme at
+ * all, so a theme attribute there fails to resolve rather than falling back.
+ */
+const lightColors = {
+  background: '#FEF7FF',
+  text: '#1D1B20',
+  secondaryText: '#49454F',
+} satisfies Record<string, ColorValue>;
+
+const darkColors = {
+  background: '#141218',
+  text: '#E6E1E5',
+  secondaryText: '#CAC4D0',
+} satisfies Record<string, ColorValue>;
+
+export type AppColors = Record<keyof typeof lightColors, ColorValue>;
+
+/** The palette that matches the current appearance. */
+export function useColors(): AppColors {
+  const scheme = useColorScheme();
+  if (Platform.OS === 'ios') return iosColors;
+  return scheme === 'dark' ? darkColors : lightColors;
+}
 
 export const styles = StyleSheet.create({
   screen: { flex: 1 },

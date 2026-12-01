@@ -1,21 +1,22 @@
 import { Stack } from 'expo-router';
-import { DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { NotesProvider } from '../src/store';
-import { colors } from '../src/theme';
+import { useColors } from '../src/theme';
 
 export default function RootLayout() {
   const scheme = useColorScheme();
-  const theme =
-    scheme === 'dark'
-      ? {
-          ...DefaultTheme,
-          colors: { ...DefaultTheme.colors, background: colors.background },
-        }
-      : DefaultTheme;
+  const colors = useColors();
+  // The dark navigation theme, not the light one with a dark background patched
+  // in: the app bar and its labels are drawn from `card`, `text` and `border`.
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const theme = {
+    ...base,
+    colors: { ...base.colors, background: colors.background },
+  };
 
   return (
     <SafeAreaProvider>
