@@ -165,7 +165,7 @@
     "example",
     "bench",
     "bench/modules/bench-probe",
-    "apps/*"
+    "apps/notes"
   ],
   "react-native-builder-bob": {
     "source": "src",
