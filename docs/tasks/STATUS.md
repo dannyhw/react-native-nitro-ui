@@ -8,13 +8,20 @@ the task merges. Open follow-ups are in `FOLLOWUPS.md`.
 
 Name · ID · branch · pull request · next action.
 
-Nothing.
+- Navigation-bar containment (iOS) · FIX41 · `task/FIX41-header-menu-crash` @ b6f1b203 · #150 ·
+  parked after two fix rounds: `NavigationBar.ios.harness.tsx` crashes the app in full
+  `harness:ios` runs (merge run and CI, 2026-12-01) and passes alone; needs the owner's call on a
+  further round.
+- Notes example app · EX1 · `task/EX1-notes-example` @ 877aa3b3 · no PR yet · rebase on main
+  after the navigation-bar fix lands, then walk both platforms.
 
 ## Recently merged
 
 Newest first: what changed for people using the library, then the task and its pull request. A
 pull request number is left out where the records do not carry one.
 
+- 12-01 Android: controls on a native-stack screen are drawn again when you go back to it; a
+  push used to leave every control on the covered screen blank and untappable (FIX42, #151).
 - 11-26 Nothing user-visible: a Picker whose `options` change in the same turn as a pick is
   measured to end at its own size on both platforms, and a harness case keeps it so (FIX40, #144).
 - 11-26 iOS `Picker`: a pick's width is filed only under its own title, as on Android, so a
@@ -145,71 +152,6 @@ pull request number is left out where the records do not carry one.
   build's compiler cache: a one-control run takes 2 to 3 minutes in place of 14 (X51, #91).
 - 11-17 Nothing user-visible: the Android real-input suite no longer waits out a timeout on a
   control that is off screen, 3.7 minutes off a 31-minute run (X49, #90).
-- 11-16 Nothing user-visible: a green device gate counts on any branch whose files for that
-  gate are the same, and the two harness gates run at the same time (X50, #89).
-- 11-16 Nothing user-visible: almost every Android real-input check now runs in the e2e suite,
-  which leaves three controls and under 1,000 lines in the `uiautomator` phase (X45, X46, X47,
-  #85, #86, #87). Each device gate is keyed to the files its own run reads, a red run is
-  completed by re-running only what failed, and an iOS and an Android gate run side by side
-  under one lease (X48, #88).
-- 11-16 Nothing user-visible: the Android real-input gate runs an e2e suite and then the
-  `uiautomator` checks e2e cannot express, in 54 minutes in place of 72 (X35, X44, #84). The
-  watchdog brings its own checkout up to date before it looks.
-- 11-15 0.9.1 released (#74).
-- 11-15 The package no longer ships a SwiftUI reference Form that only its own tests used;
-  harness tests that measured or repeated another suite, and a closed probe, are removed (X37,
-  #82). A second comment and documentation pass covers the tests, the example and bench apps and
-  the contributor's manual.
-- 11-15 Nothing user-visible: tooling and tests that nothing uses removed (W3, #77); the rest
-  of the comment sweep (X40, #78); two unused lease-pool features removed (X38, #79); the bench
-  compares against the last release in place of committed baselines (X36, #80); task records
-  leave git at merge, and ledgers and task screenshots are no longer committed.
-- 11-15 Nothing user-visible: short agent rules and skills, a worktree lister, an outside
-  watchdog and a disk floor for device gates (W1, #75); one design document, failure logs no
-  longer committed (W2, #76); component pages, upstream defects and
-  architecture notes rewritten as current fact (X41, #81); a comment sweep over the sources
-  (X40, part of #78).
-- 11-15 Slider: Android screen-reader steps land on the value that was read out (X33, #72).
-- 11-15 Nothing user-visible: gate runner and iOS real-input hygiene (X34, #73).
-- 11-14 Form: a flick no longer presses an iOS row; Stepper screen-reader and default-value
-  fixes; Checkbox reads a localised "mixed" (X32, #71).
-- 11-13 Nothing user-visible: device gates matched per platform, four flaky checks (X30, X31,
-  #69, #70).
-- 11-12 0.9.0 released (#51), with release notes written for app developers (R09).
-- 11-12 Form: iOS rows are laid out at their own cell's width (X29, #68).
-- 11-12 Form: no crash when an iOS Form is recycled mid-update (X25, #67).
-- 11-12 Picker `wheel` and the DatePicker time wheel are real wheels on Android (G29, #62).
-- 11-12 Examples and README screenshots: the caption sits above each control (X27, #66).
-- 11-11 ListItem, new (G30, #64). Stepper and Form examples lay out properly (X24).
-- 11-11 Checkbox: SF Symbol checkmark styles on iOS, `iosStyle` (G31, #63).
-- 11-11 Nothing user-visible: device leases first come, first served, and a device gate needs a
-  live lease (X26, #65; X28).
-- 11-10 ConfirmationDialog: Material 3 Expressive rows on Android (G28, #61).
-- 11-10 SearchField: keyboard props (G27, #58).
-- 11-10 Stepper, new (G25, #55). Picker `variant="radio"` (G26, #56).
-- 11-10 A recycled Android Form starts at the top (X23, #60). iOS accessibility sweep settled
-  (X22, #57, #59).
-- 11-09 Form and Section, new (G24, #52). ButtonGroup, new (G20).
-- 11-09 `androidIcon` on Menu and ContextMenu rows, the split button and Chip (G21).
-- 11-08 IconButton, new (G23). Popover with React Native content, new (G22).
-- 11-07 0.8.0 released (#40).
-- 11-07 `androidIcon` from Metro assets or drawables, an Expo config plugin for drawables, and
-  the `xlarge` and `xxlarge` sizes (G19).
-- 11-07 Slider: a real drag start on Android (E5, #46). Progress: `variant="loading"` and
-  `appearance="wavy"` (E4).
-- 11-07 Android icons come from official Material Symbols files, which fixes the SearchField
-  glyph (FIX4).
-- 11-07 Nothing user-visible: four recurring device-gate flakes (X21); Form, List and Section
-  research (Q10, #48).
-- 11-06 0.7.0 released (#32).
-- 11-06 SplitButton: Menu's `primaryAction` on Android (E3).
-- 11-06 Expressive shapes and sizes for Button, SegmentedControl and Chip (E1, #39).
-- 11-06 Menu, ContextMenu and Picker rows: grouped sections, `subtitle`, `checked` (E2, #38).
-- 11-06 SearchField, new (G17, #37). Tooltip, new (G18, #36).
-- 11-06 Nothing user-visible: a real-input false green and two lease fixes (X20).
-- 11-05 React Native 0.88 is the floor; Material 3 Expressive is the default Android theme
-  (X18, #34).
-- 11-05 Example app only: a scrolling tab bar with full-size touch targets (X19, #35).
 - Research and spikes in the window, nothing user-visible: Q5 to Q9, S2, S3, S5, S6, S6b, T19.
 
 ## Blocked or waiting

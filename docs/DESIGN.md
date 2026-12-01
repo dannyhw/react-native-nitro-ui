@@ -89,7 +89,12 @@ or a composition is the most expensive thing an update could do.
   example), and a detached `AbstractComposeView` throws when measured, so the host declines to
   measure until it has a window and a frame. The composition strategy is
   `DisposeOnLifecycleDestroyed`: the default disposes on detach, and React Native detaches
-  mounted views during screen transitions and clipping.
+  mounted views during screen transitions and clipping. That strategy is not the whole lifetime:
+  a composition observes the view-tree `LifecycleOwner` it was created under and disposes itself
+  when that owner is destroyed, while `AbstractComposeView` keeps the disposed composition, so a
+  host re-attached under a live owner after that draws nothing. The host watches the owner it
+  composed under and drops a composition whose owner died, which lets the next attach compose
+  the control's current props from scratch.
 
 A hosted control is its own composition, so `remember` shares nothing between controls. Objects
 derived from the theme or a colour live in process-wide caches (`NitroUiColorSchemes`). The

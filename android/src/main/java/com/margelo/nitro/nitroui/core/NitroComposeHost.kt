@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnLifecycleDe
 import android.view.ViewTreeObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -103,6 +104,18 @@ abstract class NitroComposeHost<M : NitroUiModel>(
   private var flushWatch: PreDrawWatch? = null
 
   private var strategyArmed = false
+
+  // A composition observes the `LifecycleOwner` the view tree offered when it was created and
+  // disposes itself when that owner is destroyed; `AbstractComposeView` then keeps the disposed
+  // composition, so no later attach composes anything. A react-native-screens screen loses exactly this owner when it is covered.
+  private var compositionOwner: LifecycleOwner? = null
+  private var compositionOwnerDestroyed = false
+
+  private val compositionOwnerObserver = LifecycleEventObserver { _, event ->
+    if (event == Lifecycle.Event.ON_DESTROY) {
+      compositionOwnerDestroyed = true
+    }
+  }
 
   // Whether this mount ever armed each guard, even if it has been released since.
   private var everArmedStrategy = false
@@ -325,6 +338,8 @@ abstract class NitroComposeHost<M : NitroUiModel>(
     // `disposeComposition()` does not uninstall the composition strategy, whose observer on
     // the activity's lifecycle would hold this view until the activity dies.
     unarmCompositionStrategy()
+    // ... and neither does an owner watch, which would outlive the composition it reports on.
+    unwatchCompositionOwner()
     // A pre-draw listener is held by the window's observer, which outlives this view.
     unregisterPreDraw(firstFrameWatch)
     firstFrameWatch = null
@@ -369,10 +384,38 @@ abstract class NitroComposeHost<M : NitroUiModel>(
 
   private fun releaseOwnCompositionGuards() {
     unarmCompositionStrategy()
+    unwatchCompositionOwner()
     unregisterPreDraw(firstFrameWatch)
     firstFrameWatch = null
     firstFrameWatchRegistered = false
   }
+
+  /**
+   * Watches the owner that governs this host's composition, so the destruction of a composition
+   * Compose disposes behind the host's back is known by the next attach. Re-attaching under the
+   * owner already watched changes nothing, which is what keeps a screen transition cheap.
+   */
+  private fun watchCompositionOwner(owner: LifecycleOwner?) {
+    if (compositionOwner === owner) {
+      return
+    }
+    compositionOwner?.lifecycle?.removeObserver(compositionOwnerObserver)
+    compositionOwner = owner
+    // A destroyed owner has nothing left to report about a composition it already took.
+    if (owner != null && owner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
+      owner.lifecycle.addObserver(compositionOwnerObserver)
+    }
+  }
+
+  private fun unwatchCompositionOwner() {
+    compositionOwner?.lifecycle?.removeObserver(compositionOwnerObserver)
+    compositionOwner = null
+    compositionOwnerDestroyed = false
+  }
+
+  /** Whether Compose would run a composition here at all: nothing lives under a dead owner. */
+  private fun composesUnder(owner: LifecycleOwner?): Boolean =
+    owner == null || owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)
 
   /** Read by the test harness. Only `drops` and `recycles` are per host, not process-wide. */
   internal fun lifetimeReport(): String =
@@ -455,6 +498,17 @@ abstract class NitroComposeHost<M : NitroUiModel>(
     if (savedStateOwner != null && findViewTreeSavedStateRegistryOwner() == null) {
       setViewTreeSavedStateRegistryOwner(savedStateOwner)
     }
+    val treeOwner = findViewTreeLifecycleOwner()
+    if (compositionOwnerDestroyed) {
+      // The owner this composition belonged to is gone, and `AbstractComposeView` still holds
+      // the composition it took with it: nothing would ever draw again on its own. Dropping
+      // what is left lets `super` compose the control's current props from scratch.
+      if (composesUnder(treeOwner)) {
+        composeContent.disposeComposition()
+      }
+    }
+    compositionOwnerDestroyed = false
+    watchCompositionOwner(treeOwner)
     super.onAttachedToWindow()
     applyHostedDrawFlag()
     watchForFirstFrame()

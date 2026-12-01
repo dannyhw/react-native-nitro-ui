@@ -5,7 +5,19 @@ import android.os.Debug
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.platform.findViewTreeCompositionContext
+import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
@@ -17,6 +29,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.ViewManager
 import com.margelo.nitro.nitroui.SearchFieldStrings
+import com.margelo.nitro.nitroui.core.NitroComposeHost
 
 /**
  * Test-only probe for the harness suite: answers questions about the process and its view
@@ -207,8 +220,7 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun paintedInk(testTag: String, colorArgb: Double, tolerance: Double, promise: Promise) {
     val activity = reactApplicationContext.currentActivity
-    val window = activity?.window
-    if (activity == null || window == null) {
+    if (activity == null) {
       promise.reject("NO_ACTIVITY", "the example app has no activity to copy from")
       return
     }
@@ -217,10 +229,27 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
       promise.reject("NO_VIEW", "no view in the tree is tagged \"$testTag\"")
       return
     }
+    paintedInkView(target, testTag, colorArgb, tolerance, promise)
+  }
+
+  /** What the pixels of [target]'s box paint, copied out of the window with `PixelCopy`. */
+  private fun paintedInkView(
+    target: View,
+    label: String,
+    colorArgb: Double,
+    tolerance: Double,
+    promise: Promise
+  ) {
+    val activity = reactApplicationContext.currentActivity
+    val window = activity?.window
+    if (activity == null || window == null) {
+      promise.reject("NO_ACTIVITY", "the example app has no activity to copy from")
+      return
+    }
     val width = target.width
     val height = target.height
     if (width <= 0 || height <= 0) {
-      promise.reject("NO_SIZE", "\"$testTag\" is $width x $height - it has not laid out")
+      promise.reject("NO_SIZE", "\"$label\" is $width x $height - it has not laid out")
       return
     }
     val location = IntArray(2)
@@ -234,7 +263,7 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
       )
     if (source.left < 0 || source.top < 0) {
       // PixelCopy reads the window, so a control scrolled out of it has no pixels.
-      promise.reject("OFF_WINDOW", "\"$testTag\" is at ${source.left},${source.top} in the window")
+      promise.reject("OFF_WINDOW", "\"$label\" is at ${source.left},${source.top} in the window")
       return
     }
     val rgb = colorArgb.toLong().toInt()
@@ -262,7 +291,7 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
     activity.runOnUiThread { PixelCopy.request(window, source, bitmap, listener, handler) }
     if (!done.await(6, java.util.concurrent.TimeUnit.SECONDS)) {
       bitmap.recycle()
-      promise.reject("PIXEL_COPY_TIMEOUT", "PixelCopy did not answer for \"$testTag\"")
+      promise.reject("PIXEL_COPY_TIMEOUT", "PixelCopy did not answer for \"$label\"")
       return
     }
     if (copyResult != PixelCopy.SUCCESS) {
@@ -541,6 +570,275 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
       promise.resolve(answer)
     }
   }
+
+  /**
+   * Moves the hosted control tagged [testTag] under a `LifecycleOwner` of its own, the way
+   * react-native-screens puts a screen's views under a fragment's. The container that carries the
+   * owner is a direct child of `android.R.id.content`. Destroying the owner disposes the
+   * compositions that observe it, as it does for a covered screen; because the container is a
+   * direct child of the content view it also cancels their recomposer, which an app's screens do
+   * not do, and which the test does not rely on. Answers
+   * `"<host class>|<composition state>"`.
+   */
+  @ReactMethod
+  fun pushUnderFragment(testTag: String, promise: Promise) {
+    runOnUi(promise, "the example app has no activity") { activity ->
+      val host = findHostForTag(activity.window.decorView, testTag)
+        ?: return@runOnUi "no-host|nothing hosted is tagged \"$testTag\""
+      val parent = host.parent as? ViewGroup
+        ?: return@runOnUi "no-parent|${host.javaClass.simpleName} has none"
+      val index = parent.indexOfChild(host)
+      val frame = windowFrame(host)
+      parent.removeViewAt(index)
+      // A control composes once, against the owner the tree offered when it first attached, so
+      // moving it would not move that. Dropping it is the library's own recycle step: the
+      // composition that follows belongs to the container's owner, as a screen's compositions
+      // belong to the fragment its screen appeared in.
+      host.drop()
+      val scene = Scene(testTag, host, parent, index, frame, newFragmentContainer(activity, frame))
+      attachToFragment(activity, scene)
+      "${host.javaClass.simpleName}|${compositionState(host)}"
+    }
+  }
+
+  /**
+   * The pop: destroys the owner [pushUnderFragment] installed, while the control is detached the
+   * way a covered screen is, then re-attaches the same host view under a new live owner. Answers
+   * the composition state before the destroy, after it, and after the re-attach.
+   */
+  @ReactMethod
+  fun popToNewFragment(testTag: String, promise: Promise) {
+    runOnUi(promise, "the example app has no activity") { activity ->
+      val held = scene?.takeIf { it.tag == testTag }
+        ?: return@runOnUi "no-scene|pushUnderFragment did not run for \"$testTag\""
+      val host = held.host
+      held.container.removeView(host)
+      val beforeDestroy = compositionState(host)
+      held.owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+      val afterDestroy = compositionState(host)
+      val popped = held.copy(container = newFragmentContainer(activity, held.frame))
+      attachToFragment(activity, popped)
+      scene = popped
+      "beforeDestroy={$beforeDestroy} afterDestroy={$afterDestroy} " +
+        "afterReattach={${compositionState(host)}}"
+    }
+  }
+
+  /** Puts back what [pushUnderFragment] moved, and destroys the owner it installed. */
+  @ReactMethod
+  fun leaveFragment(testTag: String, promise: Promise) {
+    runOnUi(promise, "the example app has no activity") { activity ->
+      val held = scene?.takeIf { it.tag == testTag }
+        ?: return@runOnUi "no-scene"
+      held.container.removeView(held.host)
+      held.owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+      contentOf(activity).removeView(held.container)
+      held.parent.addView(held.host, held.index)
+      scene = null
+      "restored|${compositionState(held.host)}"
+    }
+  }
+
+  /**
+   * The colour the scene's container paints: the control's box, wherever the scene moved it.
+   * Answers what [paintedInk] does.
+   */
+  @ReactMethod
+  fun fragmentInk(colorArgb: Double, tolerance: Double, promise: Promise) {
+    val held = scene
+    val target = held?.container
+    if (target == null) {
+      promise.reject("NO_SCENE", "no fragment scene is installed")
+      return
+    }
+    paintedInkView(target, "fragment scene", colorArgb, tolerance, promise)
+  }
+
+  /** Runs [body] on the UI thread and resolves what it answered; a body that throws rejects. */
+  private fun runOnUi(
+    promise: Promise,
+    noActivityMessage: String,
+    body: (android.app.Activity) -> String
+  ) {
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", noActivityMessage)
+      return
+    }
+    val done = java.util.concurrent.CountDownLatch(1)
+    var answer = ""
+    var failure: Throwable? = null
+    activity.runOnUiThread {
+      try {
+        answer = body(activity)
+      } catch (error: Throwable) {
+        failure = error
+      } finally {
+        done.countDown()
+      }
+    }
+    if (!done.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+      promise.reject("UI_THREAD_TIMEOUT", "the UI thread did not answer")
+      return
+    }
+    val error = failure
+    if (error != null) {
+      promise.reject("SCENE", error)
+    } else {
+      promise.resolve(answer)
+    }
+  }
+
+  private fun contentOf(activity: android.app.Activity): ViewGroup =
+    activity.findViewById(android.R.id.content)
+
+  /** Where the control was on screen, in the coordinates `android.R.id.content` lays out in. */
+  private fun windowFrame(host: View): IntArray {
+    val inWindow = IntArray(2).also { host.getLocationInWindow(it) }
+    return intArrayOf(inWindow[0], inWindow[1], host.width, host.height)
+  }
+
+  /** An empty container the size and window position the control had before it moved. */
+  private fun newFragmentContainer(activity: android.app.Activity, frame: IntArray): FrameLayout {
+    val content = contentOf(activity)
+    val contentInWindow = IntArray(2).also { content.getLocationInWindow(it) }
+    return FrameLayout(activity).apply {
+      layoutParams =
+        FrameLayout.LayoutParams(frame[2], frame[3]).apply {
+          leftMargin = frame[0] - contentInWindow[0]
+          topMargin = frame[1] - contentInWindow[1]
+        }
+    }
+  }
+
+  /**
+   * Puts [Scene.host] under [Scene.container] and hangs the container off `android.R.id.content`,
+   * installing a live owner on the container. The host's own owner tag goes first: a control
+   * composes under the container's owner the way one inside a fragment's view does.
+   */
+  private fun attachToFragment(activity: android.app.Activity, target: Scene) {
+    val container = target.container
+    val host = target.host
+    val owner = ScreenOwner()
+    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    container.setViewTreeLifecycleOwner(owner)
+    host.setViewTreeLifecycleOwner(null)
+    (activity as? SavedStateRegistryOwner)?.let {
+      container.setViewTreeSavedStateRegistryOwner(it)
+    }
+    container.addView(host, FrameLayout.LayoutParams(host.width, host.height))
+    contentOf(activity).addView(container)
+    layoutInContent(container, host)
+    scene = target.copy(owner = owner)
+  }
+
+  /** Lays the container and its one hosted child out now: React Native will not do it. */
+  private fun layoutInContent(container: FrameLayout, host: View) {
+    val widthSpec =
+      View.MeasureSpec.makeMeasureSpec(container.layoutParams.width, View.MeasureSpec.EXACTLY)
+    val heightSpec =
+      View.MeasureSpec.makeMeasureSpec(container.layoutParams.height, View.MeasureSpec.EXACTLY)
+    container.measure(widthSpec, heightSpec)
+    val left = container.layoutParams.let { (it as FrameLayout.LayoutParams).leftMargin }
+    val top = container.layoutParams.let { (it as FrameLayout.LayoutParams).topMargin }
+    container.layout(left, top, left + container.measuredWidth, top + container.measuredHeight)
+    host.measure(widthSpec, heightSpec)
+    host.layout(0, 0, host.measuredWidth, host.measuredHeight)
+  }
+
+  /**
+   * Whether the hosted view still holds a composition, and whether that composition is
+   * disposed. `isDisposed` has no accessor on `AbstractComposeView`, so the field is read
+   * directly; a fixture that never reaches `disposed=true` is not testing the broken state.
+   */
+  private fun compositionState(host: View): String {
+    val composeView = findComposeView(host) ?: return "no-compose-view"
+    val composition =
+      runCatching {
+        val field = AbstractComposeView::class.java.getDeclaredField("composition")
+        field.isAccessible = true
+        field.get(composeView)
+      }.getOrNull()
+    val disposed =
+      composition?.let {
+        runCatching { it.javaClass.getMethod("isDisposed").invoke(it) }.getOrNull()
+      }
+    val context = composeView.findViewTreeCompositionContext()
+    val contextState =
+      if (context is Recomposer) {
+        "Recomposer(${context.currentState})"
+      } else {
+        context?.javaClass?.simpleName ?: "none"
+      }
+    return "owner=${composeView.findViewTreeLifecycleOwner()?.javaClass?.simpleName}" +
+      "|attached=${composeView.isAttachedToWindow}" +
+      "|size=${host.width}x${host.height}" +
+      "|context=$contextState" +
+      "|hasComposition=${composeView.hasComposition}" +
+      "|disposed=$disposed"
+  }
+
+  private fun findComposeView(view: View): AbstractComposeView? {
+    if (view is AbstractComposeView) {
+      return view
+    }
+    if (view is ViewGroup) {
+      for (index in 0 until view.childCount) {
+        val child = view.getChildAt(index)
+        // A hosted child's own content view holds no composition: the group's is elsewhere.
+        if (child is NitroComposeHost<*>) {
+          continue
+        }
+        findComposeView(child)?.let { return it }
+      }
+    }
+    return null
+  }
+
+  /**
+   * The hosted control a test tagged: the tag may sit on the host, on a wrapper around it, or
+   * on something the host wraps.
+   */
+  private fun findHostForTag(root: View, testTag: String): NitroComposeHost<*>? {
+    val tagged = root.findViewWithTag<View>(testTag) ?: return null
+    if (tagged is NitroComposeHost<*>) {
+      return tagged
+    }
+    if (tagged is ViewGroup) {
+      findHost(tagged)?.let { return it }
+    }
+    var parent = tagged.parent
+    while (parent is View) {
+      if (parent is NitroComposeHost<*>) {
+        return parent
+      }
+      parent = parent.parent
+    }
+    return null
+  }
+
+  /** The owner of the container a hosted control currently composes under. */
+  private class ScreenOwner : LifecycleOwner {
+    val registry: LifecycleRegistry = LifecycleRegistry(this)
+
+    override val lifecycle: Lifecycle
+      get() = registry
+  }
+
+  private data class Scene(
+    val tag: String,
+    val host: NitroComposeHost<*>,
+    val parent: ViewGroup,
+    val index: Int,
+    /** Left, top, width and height in the window, where the control was before it moved. */
+    val frame: IntArray,
+    val container: FrameLayout,
+    val owner: ScreenOwner = ScreenOwner()
+  )
+
+  private var scene: Scene? = null
 
   private class Slot(
     val tag: String,

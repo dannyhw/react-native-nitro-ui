@@ -84,6 +84,15 @@ run time of the failed run, times seen. Copied from task reports at merge. The r
   CI 2026-11-24; again 2026-11-25, where that press took 2777 ms to answer against 2000-2200 ms
   for the run's others, so the finger landed after the frame. Test timing, not the ink: the check
   now reads frames until the press ends (#135); watch the next CI rounds.
+- `TextField.harness.tsx` "grows a multi-line field with its text, one correction a step, and keeps
+  two fields apart" (iOS), the field at 66 pt where more than 77 was expected after `\nd`,
+  2026-12-01, `harness:ios` on a merge run started 05:37 UTC beside `harness:android`, green on
+  `--rerun-failed`, seen once.
+- `Menu.harness.tsx` "G7a keeps Material's 112 dp floor" and "Split trigger (E3)" (iOS, CI only),
+  a handle that never mounted and a tap that reported nothing, CI `Harness (iOS)` on dispatches of
+  2026-11-26 and twice on 2026-12-01; local runs green. Seen three times on CI.
+- `testRealInputListItem` (iOS), XCUITest "failed" after 158 s, 2026-12-01, `real-input:ios` on a
+  merge run started 07:13 UTC, green on `--rerun-failed`, seen once.
 
 ## Quarantined tests
 
@@ -490,3 +499,4 @@ deleted. A `FOLLOWUPS.md:NN` cited in code is a line number from before that pru
 - SearchField strings: they follow a language change only once the activity restarts (the field does not read `LocalConfiguration`); `SearchFieldStrings.forLocale` is public Kotlin only for the example probe; the device check cannot tell the drawing context from the application context, which differs below API 33 with AppCompat's per-app language.
 - ContextMenu bottom-edge case (Android): the hold point is proven on one emulator in one navigation mode; on the CI image the system's bottom strip is assumed, not shown, to be one of the two inset types the case reads (it fails loudly if not); the inset parsing is an inline regex in the test, not a shared parser. `support.ts`'s `tapBand` bottom is the screen's bottom on an edge-to-edge app, inside the system gesture strip, where a tap may never reach the app.
 - Form keyboard case evidence (Android): the raw `uiautomator` node cannot be read on the failure path while the driver holds the device's accessibility connection, so that line prints its own failed read; the Form's `ime=` and `scroll=` are not readable outside the app on Android (`FormScreen.tsx` polls them on iOS only). Echoing them on Android would complete the evidence.
+- Compose re-attach (Android): the harness case covers one push/pop cycle (a second would prove the watch moved to the new owner); an attach under an already-destroyed owner clears the pending dispose, so a later attach under a live owner keeps the dead composition (not reached by react-native-screens); each host adds a second activity-lifecycle observer and a `Host` child adds and removes one on every attach (unmeasured; look at the next release bench).
