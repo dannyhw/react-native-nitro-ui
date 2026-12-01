@@ -13,6 +13,31 @@ const group: MenuGroup = {
   ],
 };
 
+const headerRight = (
+  <View style={styles.headerRow}>
+    <Menu title="Sort" variant="text" group={group} />
+    <IconButton
+      accessibilityLabel="Sort (glyph only)"
+      systemImage={icons.sort.ios}
+      androidIcon={icons.sort.android}
+      variant="standard"
+    />
+    <IconButton
+      accessibilityLabel="New note"
+      systemImage={icons.compose.ios}
+      androidIcon={icons.compose.android}
+      variant="standard"
+    />
+    <Pressable
+      accessibilityLabel="React Native button"
+      onPress={() => {}}
+      style={{ paddingHorizontal: 8 }}
+    >
+      <Text>RN</Text>
+    </Pressable>
+  </View>
+);
+
 /**
  * The app bar's buttons are nitro-ui controls: the same ones the notes list puts
  * in its header, on a screen of their own.
@@ -23,30 +48,7 @@ export default function HeaderControlsRepro() {
       <Stack.Screen
         options={{
           title: 'Header',
-          headerRight: () => (
-            <View style={styles.headerRow}>
-              <Menu title="Sort" variant="text" group={group} />
-              <IconButton
-                accessibilityLabel="Sort (glyph only)"
-                systemImage={icons.sort.ios}
-                androidIcon={icons.sort.android}
-                variant="standard"
-              />
-              <IconButton
-                accessibilityLabel="New note"
-                systemImage={icons.compose.ios}
-                androidIcon={icons.compose.android}
-                variant="standard"
-              />
-              <Pressable
-                accessibilityLabel="React Native button"
-                onPress={() => {}}
-                style={{ paddingHorizontal: 8 }}
-              >
-                <Text>RN</Text>
-              </Pressable>
-            </View>
-          ),
+          headerRight: () => headerRight,
         }}
       />
       <View style={styles.reproBody}>

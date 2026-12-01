@@ -12,6 +12,8 @@ const group: MenuGroup = {
   ],
 };
 
+const headerRight = <Menu title="Sort" variant="text" group={group} />;
+
 /**
  * The smallest thing that crashes: one `Menu`, and nothing else nitro-ui on the
  * screen, used as `headerRight` of a screen that was pushed onto the stack.
@@ -22,7 +24,7 @@ export default function HeaderMenuRepro() {
       <Stack.Screen
         options={{
           title: 'Menu only',
-          headerRight: () => <Menu title="Sort" variant="text" group={group} />,
+          headerRight: () => headerRight,
         }}
       />
       <View style={styles.reproBody}>

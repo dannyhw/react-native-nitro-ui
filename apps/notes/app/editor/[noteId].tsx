@@ -26,7 +26,10 @@ import { styles, useColors } from '../../src/theme';
 const AUTOSAVE_AFTER_MS = 500;
 
 export default function EditorScreen() {
-  const { noteId } = useLocalSearchParams<{ noteId: string }>();
+  const { noteId, compose } = useLocalSearchParams<{
+    noteId: string;
+    compose?: string;
+  }>();
   const router = useRouter();
   const colors = useColors();
   const {
@@ -78,12 +81,20 @@ export default function EditorScreen() {
   // edit would otherwise be dropped.
   useEffect(() => flush, [flush]);
 
-  // The field has no `autoFocus`, so a compose screen asks for the caret itself.
+  // `compose` is a route flag set by the compose button: this note is one the
+  // user started here, and that is the only case that asks for the caret.
+  const isCompose = compose != null;
+
+  // The field has no `autoFocus`, so the caret is asked for once, a beat after
+  // the screen arrives. Nothing else — not an autosave, not the pin switch —
+  // may take focus back from the user.
+  const caretAsked = useRef(false);
   useEffect(() => {
-    if (field == null || note == null) return;
+    if (field == null || !isCompose || caretAsked.current) return;
+    caretAsked.current = true;
     const started = setTimeout(() => field.focus(), 150);
     return () => clearTimeout(started);
-  }, [field, note]);
+  }, [field, isCompose]);
 
   const headerMenu = useMemo<MenuGroup>(
     () => ({
@@ -126,6 +137,34 @@ export default function EditorScreen() {
     [note?.pinned]
   );
 
+  const onMenuAction = useCallback(
+    (action: string) => {
+      if (note == null) return;
+      if (action === 'pin') fire(setPinned(id, !note.pinned));
+      if (action === 'move') setMoveOpen(true);
+      if (action === 'share') {
+        fire(Share.share({ title: noteTitle(note.body), message: note.body }));
+      }
+      if (action === 'delete') setPendingDelete(true);
+    },
+    [id, note, setPinned]
+  );
+
+  const headerRight = useMemo(
+    () => (
+      <Menu
+        title="More"
+        accessibilityLabel="Note options"
+        variant="text"
+        systemImage={icons.more.ios}
+        androidIcon={icons.more.android}
+        group={headerMenu}
+        onSelect={onMenuAction}
+      />
+    ),
+    [headerMenu, onMenuAction]
+  );
+
   if (!ready) return null;
 
   if (note == null) {
@@ -143,29 +182,7 @@ export default function EditorScreen() {
       <Stack.Screen
         options={{
           title,
-          headerRight: () => (
-            <Menu
-              title="More"
-              accessibilityLabel="Note options"
-              variant="text"
-              systemImage={icons.more.ios}
-              androidIcon={icons.more.android}
-              group={headerMenu}
-              onSelect={(action) => {
-                if (action === 'pin') fire(setPinned(id, !note.pinned));
-                if (action === 'move') setMoveOpen(true);
-                if (action === 'share') {
-                  fire(
-                    Share.share({
-                      title: noteTitle(note.body),
-                      message: note.body,
-                    })
-                  );
-                }
-                if (action === 'delete') setPendingDelete(true);
-              }}
-            />
-          ),
+          headerRight: () => headerRight,
         }}
       />
       <View style={styles.screen}>
@@ -216,8 +233,12 @@ export default function EditorScreen() {
         onAction={(action) => {
           setPendingDelete(false);
           if (action === 'delete') {
-            fire(deleteNote(id));
+            // The screen leaves before the note is gone, so it never has to
+            // draw itself as missing, and the edit it dropped goes with it.
             router.back();
+            unsaved.current = null;
+            if (timer.current != null) clearTimeout(timer.current);
+            fire(deleteNote(id));
           }
         }}
       />
