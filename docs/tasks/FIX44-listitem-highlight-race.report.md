@@ -1,80 +1,106 @@
 # FIX44 — the iOS row-highlight check reads its held frame outside XCTest
 
 **Branch:** `task/FIX44-listitem-highlight-race` (from `main` at `38c76d33`) · **Round:** 1 of up to 3 ·
-**Lease:** `FIX44-loq3i` (`nitro-ui A` / Metro `8295`) — released, device left booted
+**Lease:** `FIX44-m7ubs` (`nitro-ui A` / Metro `8295`) — released, device left booted
 
 ## Summary
 
 The check's own race, confirmed from the two 2026-12-01 logs rather than reproduced: in both, the
+
 background `element.screenshot()`'s steps are printed *nested inside* the press's activity, and the
-run dies in `-[XCActivityRecord _synchronized_ensureValid]`, `XCActivityRecord.m:335`, blamed on the
-`element.press(forDuration:)` line. The activity stack is one stack per test, not per thread, so an
-`XCUIElement` call from another queue joins the press that is in flight; when its record outlives the
-press's record, XCTest raises. The margin is thin and visible: the one sample that landed in the
-completion run came back 1.37 s into a 2.5 s press, having cost about 0.5 s of transfer, with
-`sampleAt` already late.
+
+run dies in `-[XCActivityRecord _synchronized_ensureValid]`, `XCActivityRecord.m:335`. The activity
+
+stack is one stack per test, not per thread, so an `XCUIElement` call from another queue joins the
+
+press that is in flight; when its record outlives the press's record, XCTest raises.
 
 The held frame therefore stops coming from XCTest. `scripts/real-input/ios-held-frames.mjs` answers
+
 a `hold` marker with frames of the simulator's screen taken by this machine (`simctl io screenshot`)
-into a directory both processes can see — a process inside the simulator sees the host `/tmp`, which
-the check already relies on to write a PNG — and names it to the test through
-`TEST_RUNNER_NITRO_UI_HELD_FRAMES_DIR`, the mechanism `NITRO_UI_A11Y_CASES` already uses. Nothing is
-captured while no marker stands. `assertRowShowsCellHighlight` keeps its signature and all three call
-sites; it now watches the directory with `FileManager` alone on the second thread, and a frame counts
-only when the *host's* clock puts it between 1.2 s after the press call began and 0.6 s before it
-returned — the first margin covers XCTest's own wait-for-idle-and-find before the touch goes down
-(observed 0.18–0.73 s), the second the idle wait after the release. The at-rest frame is taken the
-same way it measures the held one, so both are the same pixels of the same band of the same row. This
-is the evidence shape `held-frames.mjs` already gives Android: frames read from outside the driver,
-counted only if taken before the lift.
 
-Two other shapes were rejected from the same evidence: a background `XCUIScreen.screenshot()` wrapped
-in `XCTContext.runActivity` cannot fix a child record that outlives its parent — it only moves which
-line throws; and no public XCUITest in Xcode 27 splits touch-down from touch-up, so a frame from
-*while the finger is down* cannot be read from the main test thread at all.
+into a directory both processes can see (the simulator sees the host `/tmp`) and names it to the
 
-**Not done: no device run.** This worktree had no `node_modules` and no `example/ios/Pods`, so both
-filtered runs died at Metro and at the build before starting a case; a cold Pods install plus native
-build plus three runs did not fit the budget. See Questions.
+test through `TEST_RUNNER_NITRO_UI_HELD_FRAMES_DIR`, the mechanism `NITRO_UI_A11Y_CASES` already
+
+uses. `assertRowShowsCellHighlight` keeps its signature and all three call sites; it now watches the
+
+directory with `FileManager` alone on the second thread, and a frame counts only when the *host's*
+
+clock puts it between 1.2 s after the press call began and 0.6 s before it returned. That is the
+
+evidence shape `held-frames.mjs` already gives Android. Two shapes were rejected from the same
+
+evidence: an `XCTContext.runActivity` around a background screenshot only moves which line throws,
+
+and no public XCUITest in Xcode 27 splits touch-down from touch-up, so a frame from *while the
+
+finger is down* cannot be read from the main test thread at all.
+
+Provisioned and run here, closing the earlier "no device run": `build-app.mjs` did the missing `pod
+
+install` (27 s) and the first build (91 s): `rowRegion` took its scale from `XCUIScreen.main.frame`,
+
+and `XCUIScreen` has no `frame` in this SDK, so the UI-test bundle never compiled and no case could
+
+run. It now takes the scale from `app.frame.width`, the space row frames are already in. The control
+
+is then green twice (`--control list-item`, which also runs its `a11y` case), the second with
+
+`check`'s 2307 Jest tests beside it, and the pixel proof held every time: rest 0.9765 against held
+
+0.9338 on the plain row, 0.9451 against 0.8650 on the `Form.Row`, frames counted 1.4–2.3 s into a
+
+2.5 s press, never UNSAMPLED. A run between the two greens went red at the older 5-tap assertion
+
+(`RealInputTests.swift:5616`) — one synthetic tap dropped, on a machine whose load peaked at 15.4,
+
+with no other run of this clone in that window and no `hold` marker standing. Not reproduced. The
+
+mutation turns this check red with its own line, not an exception.
 
 ## Gates
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `f5fbfc6e23c3` | 55.3 s | start 4.0 / med 7.9 / max 9.9 |
-| `harness:ios` | missing | — | — | — | — |
+| `check` | **PASS** | 2307 tests / 107 suites | `f022d1d85792` | 57.4 s | start 9.7 / med 11.1 / max 15.9 |
+| `harness:ios` | **PASS** | 630 tests / 32 suites + isolated 6 tests / 3 suites | `f022d1d85792` (harness:ios digest) | 14 m 54 s | start 5.7 / med 5.2 / max 9.2 |
 | `harness:android` | **PASS** (from `merge/compose-reattach`) | 688 tests / 33 suites + isolated 6 tests / 3 suites | `f03c4b10078e` (harness:android digest) | 19 m 00 s | start 15.5 / med 4.7 / max 18.7 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |
-| `real-input:ios:--control:list-item` | stale | — | 233dbe2a02f9 (not this tree) | 5.1 s | start 4.7 / med 4.9 / max 5.2 |
+| `real-input:ios:--control:list-item` | **PASS** | — | `f022d1d85792` (real-input:ios digest) | 3 m 58 s | start 14.5 / med 7.7 / max 14.5 |
 
-`need --for review`: `1 gate(s) missing for review: harness:ios`.
-
-The two `--control list-item` runs recorded against the earlier tree are not test results: one died
-with `react-native: command not found` (no `node_modules`) and one at
-`Unable to open base configuration reference file 'Pods/…/Pods-NitroUiExample.debug.xcconfig'`.
-Neither ran a case.
 
 ## Red proofs
 
-- Not run — no device run was possible (above). When one is, the mutation is
-  `ios/components/ListItem/HybridNitroUiListItem.swift` → `setPressed`: `backgroundColor = .clear`
-  instead of `wantsPressed ? Self.pressedColor : .clear`. The press still fires, so the expected red
-  line is the check's own: `… is no darker with the finger down than at rest: luminance … in the
-  darkest of N frames taken while the press was held`. `highlightPainted` is read by no real-input
-  assertion, so nothing else can go red first.
+- `assertRowShowsCellHighlight` → `ios/components/ListItem/HybridNitroUiListItem.swift` `setPressed`:
+  `backgroundColor = .clear` instead of `wantsPressed ? Self.pressedColor : .clear` →
+  `RealInputTests.swift:5815: error: … the list item with onPress (real-input-listitem) is no darker
+  with the finger down than at rest: luminance 0.976470588235294 held against 0.976470588235294 at
+  rest, in the darkest of 3 frames taken while the press was held` — its own message, no XCTest
+  exception, and the press-count assertion above it stayed green, as expected because
+  `highlightPainted` is read by no real-input assertion. Mutation reverted and the app rebuilt, so
+  the tree the table shows is the unmutated `f022d1d85792`.
 
 ## Files changed
 
 - `scripts/real-input/ios-held-frames.mjs` — the held-frame recorder, the marker protocol, the shared directory.
 - `scripts/real-input/ios.mjs` — run the recorder for the case run and name the directory to the test runner.
-- `example/ios/NitroUiExampleUITests/RealInputTests.swift` — `assertRowShowsCellHighlight` reads the held frames, `rowRegion` crops a full-screen frame to the row, `HeldFramesWatch` collects them off-thread.
+- `example/ios/NitroUiExampleUITests/RealInputTests.swift` — `assertRowShowsCellHighlight` reads the held frames, `rowRegion` crops a full-screen frame to the row, `HeldFramesWatch` collects them off-thread. `rowRegion`'s point-to-pixel scale comes from `app.frame.width`: `XCUIScreen` has no `frame` in Xcode 27, and without that the test bundle does not compile.
 
 ## Follow-ups
 
-- worktrees: a fresh worktree has no `node_modules` and no `example/ios/Pods`, and `real-input:ios` reports both as late, unrelated-looking failures; provisioning them (or refusing early) would save a worker a device lease.
-- gates: `need --for review` treats `scripts/real-input/*` as both platforms, so a test-only iOS fix is asked for `harness:ios` as well.
+- real-input:ios: the in-form `assertOnePressPerTap` dropped a synthetic tap once in four runs, at
+  11:40:52, on a machine at 15.4 load with no other run of this clone in that window. Not reproduced
+  by the two runs on either side of it, one of which ran with Jest loading the machine.
+- worktrees: `build-app.mjs` installs missing `Pods` itself, and a cold install plus first build cost
+  118 s here with ccache and prebuilt React Native core; a fresh worktree's missing `node_modules` is
+  still the part that fails late and unrelated-looking.
+- gates: `need --for review` treats `scripts/real-input/*` as both platforms, so a test-only iOS fix is
+  asked for `harness:ios` as well.
 
 ## Questions for orchestrator
 
-- The proof the brief names needs `pod install` in this worktree and then a cold native build: about 5 min provisioning, 10–15 min build, then `--control list-item` twice (one under load), the red-proof run, and `harness:ios`. Recommend I run provisioning and the build now in the background and keep the lease — the runs themselves are short once the stamp is fresh — rather than hand a fix to review with no device evidence at all.
+- The dropped tap at 11:40:52: (a) accept it — this task did not touch that assertion, no marker stood
+  while those taps were sent, and `real-input:ios` at merge runs alone and decides it; or (b) a flake
+  pass on it (30 minutes, two device runs of reproduction). Recommend (a).
