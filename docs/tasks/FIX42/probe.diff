@@ -1,0 +1,69 @@
+diff --git a/android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt b/android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt
+index 4d11f45a..0e1d9c4a 100644
+--- a/android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt
++++ b/android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt
+@@ -441,6 +441,26 @@ abstract class NitroComposeHost<M : NitroUiModel>(
+ 
+   // MARK: - View lifecycle
+ 
++  // PROBE-EX1V2 (temporary)
++  private val probeSeen = java.util.WeakHashMap<LifecycleOwner, Boolean>()
++  private fun probe(tag: String) {
++    val vt = findViewTreeLifecycleOwner()
++    val comp = try {
++      val f = AbstractComposeView::class.java.getDeclaredField("composition")
++      f.isAccessible = true
++      f.get(composeContent) as? androidx.compose.runtime.Composition
++    } catch (e: Throwable) { null }
++    val hostId = System.identityHashCode(this)
++    android.util.Log.i("NitroProbe", "$tag host=$hostId cls=${javaClass.simpleName} hosted=$isHostedByParent vtOwner=${vt?.javaClass?.simpleName}@${System.identityHashCode(vt)} vtState=${vt?.lifecycle?.currentState} activityState=${owner?.lifecycle?.currentState} hasComposition=${composeContent.hasComposition} compDisposed=${comp?.isDisposed} strategyArmed=$strategyArmed")
++    if (vt != null && probeSeen.put(vt, true) == null) {
++      vt.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
++        if (e == Lifecycle.Event.ON_DESTROY) {
++          android.util.Log.i("NitroProbe", "ON_DESTROY vtOwner@${System.identityHashCode(vt)} host=$hostId compDisposedNow=${comp?.isDisposed}")
++        }
++      })
++    }
++  }
++
+   override fun onAttachedToWindow() {
+     // Composing is allowed again only here, where the host has both a window and a strategy.
+     lifetime.onAttach()
+@@ -455,12 +475,15 @@ abstract class NitroComposeHost<M : NitroUiModel>(
+     if (savedStateOwner != null && findViewTreeSavedStateRegistryOwner() == null) {
+       setViewTreeSavedStateRegistryOwner(savedStateOwner)
+     }
++    probe("attach-before-super")
+     super.onAttachedToWindow()
++    probe("attach-after-super")
+     applyHostedDrawFlag()
+     watchForFirstFrame()
+   }
+ 
+   override fun onDetachedFromWindow() {
++    probe("detach")
+     applyHostedDrawFlag()
+     super.onDetachedFromWindow()
+   }
+diff --git a/apps/notes/src/theme.ts b/apps/notes/src/theme.ts
+index c67f14b4..50e1b9ad 100644
+--- a/apps/notes/src/theme.ts
++++ b/apps/notes/src/theme.ts
+@@ -15,13 +15,13 @@ function semantic(iosName: string, androidAttr: string): ColorValue {
+ }
+ 
+ export const colors = {
+-  background: semantic('systemBackground', '?attr/colorSurface'),
++  background: semantic('systemBackground', '?android:attr/colorBackground'),
+   surface: semantic(
+     'secondarySystemBackground',
+-    '?attr/colorSurfaceContainerHigh'
++    '?android:attr/colorBackground'
+   ),
+-  text: semantic('label', '?attr/colorOnSurface'),
+-  secondaryText: semantic('secondaryLabel', '?attr/colorOnSurfaceVariant'),
++  text: semantic('label', '?android:attr/textColorPrimary'),
++  secondaryText: semantic('secondaryLabel', '?android:attr/textColorSecondary'),
+ } as const;
+ 
+ export const styles = StyleSheet.create({
