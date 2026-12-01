@@ -10,15 +10,17 @@ import {
 import { DatePicker, Menu } from 'react-native-nitro-ui';
 
 /**
- * The example app's test-only probe: it moves a mounted view into a `UIBarButtonItem` of a real
- * `UINavigationController`, which is where react-native-screens puts a header item — in the bar's
- * own view tree, not the pushed controller's view. The app gains no navigation library for it.
+ * The example app's test-only probe moves a mounted control into a real `UINavigationBar`'s view
+ * tree, which is where react-native-screens puts a header item: in the bar's own tree, not in the
+ * pushed controller's view. The app gains no navigation library for it.
+ *
+ * The flags of `adoptIntoBar` change how the control reaches the bar: 1 puts it in a centring
+ * wrapper as iOS 26 does, 2 takes it out of the window first so it enters a window again inside the
+ * bar, and 4 has a container adopt it during a layout pass.
  */
 type BarProbeModule = {
-  /** What the containment walk answers where this view sits now. */
-  describe(testId: string): Promise<string>;
-  adoptIntoBar(testId: string, parented: boolean): Promise<string>;
-  barGeometry(testId: string): Promise<string>;
+  adoptIntoBar(via: number): Promise<string>;
+  barGeometry(): Promise<string>;
   releaseBar(): Promise<string>;
 };
 const barProbe = TurboModuleRegistry.getEnforcing(
@@ -63,44 +65,73 @@ async function pollUntil<T>(
   }
 }
 
-async function menuHandle(testId: string): Promise<MenuHandle> {
-  return await pollUntil(
-    () => (handles.get(testId) as MenuHandle | undefined) ?? null,
+function handle<T>(testId: string): Promise<T> {
+  return pollUntil(
+    () => (handles.get(testId) as T | undefined) ?? null,
     () => new Error(`"${testId}" never handed back a hybrid handle.`)
   );
 }
 
-/** The menu the system built for the trigger, or `-1` when opening it produced nothing. */
-function drawnMenu(handle: MenuHandle): string | null {
-  handle.nuiTestMenuProbe();
-  const field = /drawn=([^;]*)/.exec(handle.nuiTestMenuReport())?.[1] ?? '-1';
+/** The menu the system built for the trigger, or `null` while opening it has produced nothing. */
+function drawnMenu(menu: MenuHandle): string | null {
+  menu.nuiTestMenuProbe();
+  const field = /drawn=([^;]*)/.exec(menu.nuiTestMenuReport())?.[1] ?? '-1';
   return field === '-1' ? null : field;
 }
 
-/** `presented` of `millis|presented|…`. */
-async function waitPresented(testId: string): Promise<void> {
-  const handle = (await pollUntil(
-    () => (handles.get(testId) as DatePickerHandle | undefined) ?? null,
-    () => new Error(`"${testId}" never handed back a hybrid handle.`)
-  )) as DatePickerHandle;
-  handle.nuiTestPresent();
-  await pollUntil(
-    () => (handle.nuiTestStateReport().split('|')[1] === '1' ? true : null),
+async function waitDrawnMenu(testId: string): Promise<string> {
+  const menu = await handle<MenuHandle>(testId);
+  return await pollUntil(
+    () => drawnMenu(menu),
     () =>
       new Error(
-        `"${testId}" never presented; its report is ` +
-          `"${handle.nuiTestStateReport()}".`
+        `"${testId}" opened no menu in the bar; its report is ` +
+          `"${menu.nuiTestMenuReport()}".`
       )
   );
 }
 
-/** Adopts the mounted view tagged `testId` into a navigation bar and returns the walk. */
-async function adopt(testId: string, parented = false): Promise<string> {
-  const walked = await barProbe.adoptIntoBar(testId, parented);
-  // Printed before anything else can go wrong, so a crash leaves the walk in the log.
-  console.log(`nitro-ui bar containment: ${testId} -> ${walked}`);
-  await sleep(120);
-  return walked;
+/** Opens the field's popover and waits for it: `presented` is field 1 of its report. */
+async function waitPresented(testId: string): Promise<void> {
+  const field = await handle<DatePickerHandle>(testId);
+  field.nuiTestPresent();
+  await pollUntil(
+    () => (field.nuiTestStateReport().split('|')[1] === '1' ? true : null),
+    () =>
+      new Error(
+        `"${testId}" never presented in the bar; its report is ` +
+          `"${field.nuiTestStateReport()}".`
+      )
+  );
+}
+
+function renderMenu(testId: string): void {
+  render(
+    <View testID={testId} style={{ width: 120, height: 44 }}>
+      <Menu
+        title="Sort"
+        variant="text"
+        hybridRef={capture<MenuHandle>(`${testId}-handle`)}
+        group={{
+          actions: [
+            { id: 'a', title: 'Recently edited' },
+            { id: 'b', title: 'Title A-Z' },
+          ],
+        }}
+      />
+    </View>
+  );
+}
+
+function renderDatePicker(): void {
+  render(
+    <View testID="picker-slot" style={{ width: 140, height: 44 }}>
+      <DatePicker
+        value={new Date(2027, 0, 15)}
+        hybridRef={capture<DatePickerHandle>('picker-handle')}
+      />
+    </View>
+  );
 }
 
 afterEach(async () => {
@@ -112,85 +143,68 @@ afterEach(async () => {
 
 describe('a control in a navigation bar', () => {
   it('draws a Menu in the bar and opens its menu', async () => {
-    render(
-      <View testID="menu-slot" style={{ width: 120, height: 44 }}>
-        <Menu
-          title="Sort"
-          variant="text"
-          hybridRef={capture<MenuHandle>('bar-menu')}
-          group={{
-            actions: [
-              { id: 'a', title: 'Recently edited' },
-              { id: 'b', title: 'Title A-Z' },
-            ],
-          }}
-        />
-      </View>
+    renderMenu('menu-slot');
+    await handle<MenuHandle>('menu-slot-handle');
+
+    const adopted = await barProbe.adoptIntoBar(0);
+    expect(adopted).toContain('inBar=1');
+    // The bar's view belongs to its navigation controller, so that is the controller UIKit will
+    // accept as the parent of the control's hosting controller.
+    expect(adopted).toContain('container=UINavigationController');
+    expect(await barProbe.barGeometry()).toContain('inside=1');
+    expect(await waitDrawnMenu('menu-slot-handle')).toContain(
+      'Recently edited'
     );
-    await menuHandle('bar-menu');
-
-    const walked = await adopt('menu-slot');
-    expect(walked).toContain('inBar=1');
-
-    const geometry = await barProbe.barGeometry('menu-slot');
-    console.log(`nitro-ui bar containment: menu geometry ${geometry}`);
-    expect(geometry).toContain('inBar=1');
-    expect(geometry).toContain('inside=1');
-
-    const handle = await menuHandle('bar-menu');
-    const drawn = await pollUntil(
-      () => drawnMenu(handle),
-      () =>
-        new Error(
-          'the Menu in the bar never drew a menu when opened; last report ' +
-            `"${handle.nuiTestMenuReport()}".`
-        )
-    );
-    expect(drawn).toContain('Recently edited');
   });
 
   it('presents a DatePicker popover from the bar', async () => {
-    render(
-      <View testID="picker-slot" style={{ width: 140, height: 44 }}>
-        <DatePicker
-          value={new Date(2027, 0, 15)}
-          hybridRef={capture<DatePickerHandle>('bar-picker')}
-        />
-      </View>
-    );
+    renderDatePicker();
+    await handle<DatePickerHandle>('picker-handle');
 
-    await adopt('picker-slot');
-    expect(await barProbe.barGeometry('picker-slot')).toContain('inBar=1');
-    await waitPresented('bar-picker');
+    expect(await barProbe.adoptIntoBar(0)).toContain('inBar=1');
+    await waitPresented('picker-handle');
+  });
+
+  it('presents a DatePicker that entered the window inside the bar', async () => {
+    renderDatePicker();
+    await handle<DatePickerHandle>('picker-handle');
+
+    // A header item that is rebuilt - a pushed screen, changed header options - is mounted into a
+    // bar that already holds its item, so this is the control's first sight of a window.
+    expect(await barProbe.adoptIntoBar(2)).toContain('inBar=1');
+    await waitPresented('picker-handle');
+  });
+
+  it('adopts a control through the bar item wrapper of iOS 26', async () => {
+    renderMenu('menu-slot');
+    await handle<MenuHandle>('menu-slot-handle');
+
+    expect(await barProbe.adoptIntoBar(1 | 4)).toContain('inBar=1');
+    expect(await waitDrawnMenu('menu-slot-handle')).toContain('Title A-Z');
+  });
+
+  it('is contained in the controller that holds it in the bar', async () => {
+    renderMenu('menu-slot');
+    await handle<MenuHandle>('menu-slot-handle');
+
+    // A bar's view belongs to its navigation controller, so that is the controller UIKit lets the
+    // control be contained in. Anything else is a contradiction it raises on `addChild` for.
+    const contained = await barProbe.adoptIntoBar(0);
+    expect(contained).toContain('containerHolds=1');
+    expect(contained).toContain('containerWindowed=1');
+    expect(contained).not.toContain('container=none');
   });
 
   it('survives a bar item that is taken away and put back', async () => {
-    render(
-      <View testID="again-slot" style={{ width: 120, height: 44 }}>
-        <Menu
-          title="Sort"
-          variant="text"
-          hybridRef={capture<MenuHandle>('again-menu')}
-          group={{ actions: [{ id: 'a', title: 'Recently edited' }] }}
-        />
-      </View>
-    );
-    const handle = await menuHandle('again-menu');
+    renderMenu('menu-slot');
+    await handle<MenuHandle>('menu-slot-handle');
 
-    await adopt('again-slot');
-    console.log(
-      `nitro-ui bar containment: released -> ${await barProbe.releaseBar()}`
-    );
-    await adopt('again-slot');
+    await barProbe.adoptIntoBar(0);
+    const back = await barProbe.releaseBar();
+    expect(back).toContain('inBar=0');
+    expect(back).toContain('containerHolds=1');
 
-    const drawn = await pollUntil(
-      () => drawnMenu(handle),
-      () =>
-        new Error(
-          'the Menu that came back into the bar never drew a menu; last report ' +
-            `"${handle.nuiTestMenuReport()}".`
-        )
-    );
-    expect(drawn).toContain('Recently edited');
+    expect(await barProbe.adoptIntoBar(0)).toContain('inBar=1');
+    expect(await waitDrawnMenu('menu-slot-handle')).toContain('Recently edited');
   });
 });

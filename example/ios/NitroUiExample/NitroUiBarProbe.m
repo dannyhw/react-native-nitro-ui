@@ -1,18 +1,54 @@
-// Test-only: moves a mounted React subtree into a real navigation bar's view tree, the way
+// Test-only: moves a mounted nitro-ui control into a real navigation bar's view tree, the way
 // react-native-screens puts a header item there, so a harness test can mount a control in a bar.
 // The example app has no navigation library, and this one is not added to it.
 
 #import <React/RCTBridgeModule.h>
 #import <UIKit/UIKit.h>
 
+/** How the control reaches the bar. Composable flags of `adoptIntoBar`. */
+enum {
+  /** The bar item's custom view is a centring wrapper around the control, as iOS 26 builds one. */
+  NitroUiAdoptWrapper = 1,
+  /** The control leaves the window first, so it enters a window again inside the bar. */
+  NitroUiAdoptOrphan = 2,
+  /** A container adopts the control during its own layout, inside the bar's layout pass. */
+  NitroUiAdoptLayout = 4,
+};
+
 /** The bar the probe built, kept alive between calls: UIKit holds bar items weakly. */
 @interface NitroUiBarProbeBar : NSObject
 @property(nonatomic, strong) UINavigationController *controller;
-@property(nonatomic, strong) UIView *slot;
+@property(nonatomic, weak) UINavigationItem *item;
+/// The item's custom view: the control's box, or a container or wrapper holding it.
+@property(nonatomic, strong) UIView *itemView;
+@property(nonatomic, weak) UIView *slot;
 @property(nonatomic, weak) UIView *slotSuperview;
+/// Where the slot sat in React's tree, so taking it back out of the bar puts it back there: React
+/// asserts when it unmounts a child that is no longer in the parent it mounted it in.
+@property(nonatomic, assign) NSInteger slotIndex;
+@end
+
+@implementation NitroUiBarProbeBar
 @end
 
 static NitroUiBarProbeBar *_bar = nil;
+
+/// A view that is never in a window: it holds a stashed control, so a control can leave the window
+/// and come back inside the bar, which is when a bar item's containment is set up.
+static UIView *_orphan = nil;
+
+/**
+ * Runs `block` on the main queue, inline when the caller is already there. React hands a module
+ * method to the queue the module names, and everything below is UIKit: a `UINavigationController`
+ * built off the main thread dies in its own initialiser.
+ */
+static void NitroUiOnMain(void (^block)(void)) {
+  if (NSThread.isMainThread) {
+    block();
+  } else {
+    dispatch_sync(dispatch_get_main_queue(), block);
+  }
+}
 
 static UIWindow *NitroUiKeyWindow(void) {
   for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
@@ -28,23 +64,68 @@ static UIWindow *NitroUiKeyWindow(void) {
   return nil;
 }
 
-/** One responder or controller, as a class name and an address. */
-static NSString *NitroUiHop(UIResponder *responder) {
-  return [NSString stringWithFormat:@"%@@%p", NSStringFromClass([responder class]), responder];
+/** One object as a short class name. */
+static NSString *NitroUiName(id object) {
+  NSString *name = NSStringFromClass([object class]) ?: @"?";
+  NSRange module = [name rangeOfString:@"."];
+  return module.location == NSNotFound ? name : [name substringFromIndex:module.location + 1];
 }
 
-/** The nearest view whose `accessibilityIdentifier` is `identifier`, from `root` down. */
-static UIView *NitroUiFindByIdentifier(UIView *root, NSString *identifier) {
-  if ([root.accessibilityIdentifier isEqualToString:identifier]) {
+/** The hosted view of a nitro-ui control under `root`. A testID is no use for this: what carries a
+ * header item into the bar is React's box around the control, not the view the test tagged. */
+static UIView *NitroUiFindHost(UIView *root) {
+  if ([NSStringFromClass([root class]) containsString:@"NitroSwiftUIHost"]) {
     return root;
   }
   for (UIView *child in root.subviews) {
-    UIView *found = NitroUiFindByIdentifier(child, identifier);
+    UIView *found = NitroUiFindHost(child);
     if (found != nil) {
       return found;
     }
   }
   return nil;
+}
+
+/** The mounted control's box: the view the bar item takes, which holds the hosted view. */
+static UIView *NitroUiFindSlot(void) {
+  UIView *host = NitroUiFindHost(NitroUiKeyWindow());
+  if (host == nil) {
+    host = NitroUiFindHost(_orphan);
+  }
+  return host.superview != nil ? host.superview : host;
+}
+
+/**
+ * The controller the library made a parent of, read where UIKit keeps it: the controller above the
+ * control that has a child whose view is the hosted view. `containerHolds` is the question this
+ * answers - a parent whose view no longer holds the control is one UIKit will raise for.
+ */
+static UIViewController *NitroUiContainerOf(UIView *host, NSArray<UIResponder *> *chain) {
+  UIView *hosted = host.subviews.firstObject;
+  if (hosted == nil) {
+    return nil;
+  }
+  for (UIResponder *responder in chain) {
+    if (![responder isKindOfClass:[UIViewController class]]) {
+      continue;
+    }
+    for (UIViewController *child in ((UIViewController *)responder).childViewControllers) {
+      // `viewIfLoaded`, never `view`: loading a UIKit-internal controller's view from a probe
+      // would build views inside someone else's hierarchy.
+      if (child.viewIfLoaded == hosted) {
+        return (UIViewController *)responder;
+      }
+    }
+  }
+  return nil;
+}
+
+/** Whether `controller.view` holds `view`. */
+static BOOL NitroUiHolds(UIViewController *controller, UIView *view) {
+  if (controller.viewIfLoaded == nil) {
+    return NO;
+  }
+  return [view isDescendantOfView:controller.view];
 }
 
 /** The bar `view` hangs in, or nil when it is not in one. */
@@ -67,166 +148,215 @@ static NSArray<UIResponder *> *NitroUiResponderChain(UIView *view) {
   return chain;
 }
 
-/** The first controller in `chain` that a control may be contained in. */
-static UIViewController *NitroUiWalkPick(NSArray<UIResponder *> *chain) {
-  for (UIResponder *responder in chain) {
-    UIViewController *controller = nil;
-    if (![responder isKindOfClass:[UIViewController class]]) {
-      continue;
-    }
-    controller = (UIViewController *)responder;
-    if ([controller isKindOfClass:[UINavigationController class]] ||
-        [controller isKindOfClass:[UITabBarController class]]) {
-      continue;
-    }
-    return controller;
+/** What the library sees where the control sits now: its bar, the controller UIKit owns the
+ * control's view by, and the controller the library chose as the hosting controller's parent. */
+static NSString *NitroUiDescribe(UIView *slot) {
+  if (slot == nil) {
+    return @"slot=none";
   }
-  return nil;
+  UIView *host = NitroUiFindHost(slot);
+  NSArray<UIResponder *> *chain =
+      NitroUiResponderChain(host != nil ? host : slot);
+  UIViewController *container = NitroUiContainerOf(host, chain);
+  return [NSString stringWithFormat:
+      @"inBar=%d host=%@ container=%@ containerHolds=%d containerWindowed=%d inWindow=%d",
+      NitroUiBarOf(slot) != nil, host == nil ? @"none" : NitroUiName(host),
+      container == nil ? @"none" : NitroUiName(container),
+      NitroUiHolds(container, host), container.view.window != nil, slot.window != nil];
 }
 
 /**
- * What the containment walk answers about `view`: the chain, the controller it picks, whether that
- * controller's view is an ancestor of `view`, and the window each of the three lives in. A pick
- * that is no ancestor, or lives in another window, cannot hold this view.
+ * A bar item's container that adopts the control during its own layout, so the control's way into a
+ * window happens inside the bar's layout pass - where a header item's Fabric mount lands.
  */
-static NSString *NitroUiDescribe(UIView *view) {
-  if (view == nil) {
-    return @"slot=none";
+@interface NitroUiAdoptingContainer : UIView
+@property(nonatomic, strong) UIView *pending;
+@end
+
+@implementation NitroUiAdoptingContainer
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  UIView *pending = self.pending;
+  if (pending != nil) {
+    self.pending = nil;
+    [self addSubview:pending];
   }
-  NSArray<UIResponder *> *chain = NitroUiResponderChain(view);
-  NSMutableArray<NSString *> *hops = [NSMutableArray array];
-  for (NSUInteger index = 0; index < chain.count && index < 12; index += 1) {
-    [hops addObject:NitroUiHop(chain[index])];
-  }
-  UIViewController *picked = NitroUiWalkPick(chain);
-  BOOL ancestor = NO;
-  for (UIView *current = view; current != nil; current = current.superview) {
-    ancestor = current == picked.view;
-    if (ancestor) {
-      break;
-    }
-  }
-  return [NSString stringWithFormat:
-      @"inBar=%d chain=[%@] pick=%@ pickIsAncestor=%d slotWindow=%@ pickWindow=%@",
-      NitroUiBarOf(view) != nil, [hops componentsJoinedByString:@" -> "],
-      picked == nil ? @"none" : NitroUiHop(picked), ancestor,
-      view.window == nil ? @"none" : NitroUiHop(view.window),
-      picked.view.window == nil ? @"none" : NitroUiHop(picked.view.window)];
 }
+@end
+
+/** The centring wrapper react-native-screens gives a header item on iOS 26, constraints and all. */
+static UIView *NitroUiCentringWrapper(UIView *content) {
+  UIView *wrapper = [[UIView alloc] init];
+  wrapper.translatesAutoresizingMaskIntoConstraints = NO;
+  content.translatesAutoresizingMaskIntoConstraints = NO;
+  [wrapper addSubview:content];
+  NSLayoutConstraint *centerX =
+      [NSLayoutConstraint constraintWithItem:content
+                                   attribute:NSLayoutAttributeCenterX
+                                   relatedBy:NSLayoutRelationEqual
+                                      toItem:wrapper
+                                   attribute:NSLayoutAttributeCenterX
+                                  multiplier:1.0
+                                    constant:0.0];
+  NSLayoutConstraint *centerY =
+      [NSLayoutConstraint constraintWithItem:content
+                                   attribute:NSLayoutAttributeCenterY
+                                   relatedBy:NSLayoutRelationEqual
+                                      toItem:wrapper
+                                   attribute:NSLayoutAttributeCenterY
+                                  multiplier:1.0
+                                    constant:0.0];
+  NSLayoutConstraint *width =
+      [NSLayoutConstraint constraintWithItem:wrapper
+                                   attribute:NSLayoutAttributeWidth
+                                   relatedBy:NSLayoutRelationEqual
+                                      toItem:content
+                                   attribute:NSLayoutAttributeWidth
+                                  multiplier:1.0
+                                    constant:0.0];
+  NSLayoutConstraint *height =
+      [NSLayoutConstraint constraintWithItem:wrapper
+                                   attribute:NSLayoutAttributeHeight
+                                   relatedBy:NSLayoutRelationEqual
+                                      toItem:content
+                                   attribute:NSLayoutAttributeHeight
+                                  multiplier:1.0
+                                    constant:0.0];
+  width.priority = UILayoutPriorityDefaultHigh;
+  height.priority = UILayoutPriorityDefaultHigh;
+  centerX.active = YES;
+  centerY.active = YES;
+  width.active = YES;
+  height.active = YES;
+  [content setContentHuggingPriority:UILayoutPriorityRequired
+                           forAxis:UILayoutConstraintAxisHorizontal];
+  [content setContentHuggingPriority:UILayoutPriorityRequired
+                           forAxis:UILayoutConstraintAxisVertical];
+  [content setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                          forAxis:UILayoutConstraintAxisHorizontal];
+  [content setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                          forAxis:UILayoutConstraintAxisVertical];
+  return wrapper;
+}
+
+@interface NitroUiBarProbe : NSObject <RCTBridgeModule>
+@end
 
 @implementation NitroUiBarProbe
 
-- (dispatch_queue_t)methodQueue {
-  return dispatch_get_main_queue();
-}
-
 RCT_EXPORT_MODULE()
 
-/** What the containment walk sees where the mounted view tagged `identifier` sits now. */
-RCT_EXPORT_METHOD(describe:(NSString *)identifier
-                  resolve:(RCTPromiseResolveBlock)resolve
-                  rejecter:(RCTPromiseRejectBlock)reject) {
-  resolve(NitroUiDescribe(NitroUiFindByIdentifier(NitroUiKeyWindow(), identifier)));
-}
-
 /**
- * Moves the mounted view tagged `identifier` into a `UIBarButtonItem` of a
- * `UINavigationController`'s bar, and answers what the containment walk sees there.
- * `parented` adds the navigation controller to the root controller; react-native-screens does not
- * do that - its stack has no parent controller.
+ * Moves the mounted control into a `UIBarButtonItem` of a `UINavigationController`'s bar and answers
+ * what containment it has there.
  */
-RCT_EXPORT_METHOD(adoptIntoBar:(NSString *)identifier
-                  parented:(BOOL)parented
+RCT_EXPORT_METHOD(adoptIntoBar:(NSNumber *)via
                   resolve:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  UIWindow *window = NitroUiKeyWindow();
-  UIViewController *root = window.rootViewController;
-  UIView *slot = NitroUiFindByIdentifier(window, identifier);
-  if (slot == nil || root == nil) {
-    reject(@"no_slot", @"no mounted view carries this testID", nil);
-    return;
-  }
-  if (_bar != nil) {
-    reject(@"busy", @"the probe already holds a navigation bar; release it first", nil);
-    return;
-  }
+  NitroUiOnMain(^{
+    UIWindow *window = NitroUiKeyWindow();
+    UIViewController *root = window.rootViewController;
+    UIView *slot = NitroUiFindSlot();
+    if (slot == nil || root == nil) {
+      reject(@"no_control", @"no mounted nitro-ui control is in the window", nil);
+      return;
+    }
+    if (_bar != nil) {
+      reject(@"busy", @"the probe already holds a navigation bar; release it first", nil);
+      return;
+    }
+    NSInteger flags = via.integerValue;
 
-  UIViewController *screen = [[UIViewController alloc] init];
-  screen.view.backgroundColor = UIColor.systemBackgroundColor;
-  UINavigationController *controller = [[UINavigationController alloc] initWithRootViewController:screen];
-  // A header item's content goes into the bar's own subtree, not the pushed controller's view:
-  // the bar adopts the item's view, and that view is a sibling of the pushed controller's view.
-  UIViewController *pushed = controller.viewControllers.firstObject;
+    UIViewController *screen = [[UIViewController alloc] init];
+    screen.view.backgroundColor = UIColor.systemBackgroundColor;
+    UINavigationController *controller =
+        [[UINavigationController alloc] initWithRootViewController:screen];
 
-  _bar = [[NitroUiBarProbeBar alloc] init];
-  _bar.controller = controller;
-  _bar.slot = slot;
-  _bar.slotSuperview = slot.superview;
+    _bar = [[NitroUiBarProbeBar alloc] init];
+    _bar.controller = controller;
+    _bar.item = screen.navigationItem;
+    _bar.slot = slot;
+    _bar.slotSuperview = slot.superview;
+    _bar.slotIndex = [slot.superview.subviews indexOfObject:slot];
 
-  controller.view.frame = CGRectMake(0, 0, window.bounds.size.width, 120);
-  controller.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleBottomMargin;
-  if (parented) {
-    [root addChildViewController:controller];
-    [window addSubview:controller.view];
-    [controller didMoveToParentViewController:root];
-  } else {
-    [window addSubview:controller.view];
-  }
-  // The bar adopts the item's view during its own layout, which is the move that carries the
-  // control into a bar and out of the tree React mounted it in. An exception raised on the way
-  // is named here: UIKit usually dies on it, and the reason is the evidence a fix needs.
-  NSString *raised = nil;
-  @try {
-    pushed.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:slot];
+    if ((flags & NitroUiAdoptOrphan) != 0) {
+      // Out of the window first: leaving a window detaches a control from its container, so the
+      // return to a window - this time inside the bar - is what sets containment up.
+      _orphan = [[UIView alloc] init];
+      [_orphan addSubview:slot];
+    }
+
+    controller.view.frame = CGRectMake(0, 0, window.bounds.size.width, 120);
+    controller.view.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleBottomMargin;
+    // The stack's view goes inside the root controller's view, as a navigation container's does.
+    [root.view addSubview:controller.view];
+
+    UIView *itemView = slot;
+    if ((flags & NitroUiAdoptWrapper) != 0) {
+      itemView = NitroUiCentringWrapper(slot);
+    }
+    if ((flags & NitroUiAdoptLayout) != 0) {
+      NitroUiAdoptingContainer *container =
+          [[NitroUiAdoptingContainer alloc] initWithFrame:CGRectMake(0, 0, 120, 44)];
+      container.pending = slot;
+      itemView = container;
+    }
+    _bar.itemView = itemView;
+    _bar.item.rightBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:itemView];
     [controller.view layoutIfNeeded];
-  } @catch (NSException *exception) {
-    raised = [NSString stringWithFormat:@"%@: %@", [exception name], [exception reason]];
-  }
 
-  NSString *description = NitroUiDescribe(slot);
-  resolve(raised == nil ? description
-                        : [NSString stringWithFormat:@"%@ exception=%@", description, raised]);
+    resolve(NitroUiDescribe(slot));
+  });
 }
 
-/** The slot's box in the window, and whether it lies inside its bar's box. */
-RCT_EXPORT_METHOD(barGeometry:(NSString *)identifier
-                  resolve:(RCTPromiseResolveBlock)resolve
+/** The control's box in the window, and whether it lies inside its bar's box. */
+RCT_EXPORT_METHOD(barGeometry:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  UIWindow *window = NitroUiKeyWindow();
-  UIView *slot = NitroUiFindByIdentifier(window, identifier);
-  UINavigationBar *bar = NitroUiBarOf(slot);
-  if (bar == nil) {
-    resolve(@"inBar=0");
-    return;
-  }
-  CGRect slotBox = [slot convertRect:slot.bounds toView:window];
-  CGRect barBox = [bar convertRect:bar.bounds toView:window];
-  BOOL inside = CGRectContainsRect(CGRectInset(barBox, 2, 2), slotBox);
-  resolve([NSString stringWithFormat:
-      @"inBar=1 inside=%d slot=%.0f,%.0f,%.0f,%.0f bar=%.0f,%.0f,%.0f,%.0f",
-      inside, CGRectGetMinX(slotBox), CGRectGetMinY(slotBox), CGRectGetWidth(slotBox),
-      CGRectGetHeight(slotBox), CGRectGetMinX(barBox), CGRectGetMinY(barBox),
-      CGRectGetWidth(barBox), CGRectGetHeight(barBox)]);
+  NitroUiOnMain(^{
+    UIWindow *window = NitroUiKeyWindow();
+    UIView *slot = NitroUiFindSlot();
+    UINavigationBar *bar = NitroUiBarOf(slot);
+    if (bar == nil) {
+      resolve(@"inBar=0");
+      return;
+    }
+    CGRect slotBox = [slot convertRect:slot.bounds toView:window];
+    CGRect barBox = [bar convertRect:bar.bounds toView:window];
+    BOOL inside = CGRectContainsRect(CGRectInset(barBox, 2, 2), slotBox);
+    resolve([NSString stringWithFormat:@"inBar=1 inside=%d width=%.0f", inside,
+             CGRectGetWidth(slotBox)]);
+  });
 }
 
-/** Takes the bar down and puts the mounted view back where it came from. */
+/** Takes the bar down and puts the control back where React mounted it. */
 RCT_EXPORT_METHOD(releaseBar:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
-  if (_bar == nil) {
-    resolve(@"none");
-    return;
-  }
-  UIView *slot = _bar.slot;
-  UIViewController *controller = _bar.controller;
-  [controller.topItem setRightBarButtonItem:nil animated:NO];
-  [slot removeFromSuperview];
-  [controller willMoveToParentViewController:nil];
-  [controller.view removeFromSuperview];
-  [controller removeFromParentViewController];
-  NSString *after = NitroUiDescribe(slot);
-  [_bar.slotSuperview setNeedsLayout];
-  _bar = nil;
-  resolve(after);
+  NitroUiOnMain(^{
+    if (_bar == nil) {
+      resolve(@"none");
+      return;
+    }
+    UIView *slot = _bar.slot;
+    UINavigationController *controller = _bar.controller;
+    UIView *superview = _bar.slotSuperview;
+    [_bar.item setRightBarButtonItem:nil animated:NO];
+    [_bar.itemView removeFromSuperview];
+    [slot removeFromSuperview];
+    // Back into React's tree at the index it left, so React's own child list stays true.
+    if (superview != nil) {
+      [superview insertSubview:slot
+                       atIndex:MIN(_bar.slotIndex, (NSInteger)superview.subviews.count)];
+    }
+    [controller willMoveToParentViewController:nil];
+    [controller.view removeFromSuperview];
+    [controller removeFromParentViewController];
+    _orphan = nil;
+    NSString *after = NitroUiDescribe(slot);
+    [superview setNeedsLayout];
+    _bar = nil;
+    resolve(after);
+  });
 }
 
 @end
