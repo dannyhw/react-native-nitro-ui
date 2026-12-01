@@ -48,48 +48,12 @@ extension NitroUiHostedControl {
   var pressOwnedByRow: Bool { false }
 }
 
-/// The `UIHostingController` of one hosted control. It presents from where its control is
-/// contained whenever it has no place in the app's controller tree of its own.
-///
-/// SwiftUI presents a `Menu` or a menu-style `Picker` from the controller hosting its content. A
-/// control inside a navigation bar's or a tab bar's own view tree is left without a parent, because
-/// adopting it there would make the control content of its own, and UIKit will not present from a
-/// parentless controller: it calls the presentation unsupported and the popup it puts up belongs to
-/// no window. The controller the control is contained near answers it instead, which is how a
-/// `DatePicker` popover already presents.
-private final class NitroUiHostingController<Root: View>: UIHostingController<Root> {
-  /// The controller to present from instead of this one, answered when a presentation starts:
-  /// containment follows the control's view in and out of a window. `nil` keeps UIKit's own
-  /// behaviour.
-  var presenterProvider: (() -> UIViewController?)?
-
-  override func present(
-    _ viewControllerToPresent: UIViewController,
-    animated flag: Bool,
-    completion: (() -> Void)? = nil
-  ) {
-    // Contained, or already presenting: this controller can present on its own, as it always did.
-    guard parent == nil, presentingViewController == nil,
-      var presenter = presenterProvider?()
-    else {
-      super.present(viewControllerToPresent, animated: flag, completion: completion)
-      return
-    }
-    // A controller that is itself presenting hands the request to what it presents - unless that is
-    // on its way out, in which case this one is the right ask.
-    while let presented = presenter.presentedViewController, !presented.isBeingDismissed {
-      presenter = presented
-    }
-    presenter.present(viewControllerToPresent, animated: flag, completion: completion)
-  }
-}
-
 /// A `UIView` that hosts one concrete SwiftUI `Content` and applies React props to it in batches.
 /// The `UIHostingController` is created once in `init` and never replaced. Prop setters only write
 /// the model and call `markDirty()`; `commit()` applies the batch once per `afterUpdate`.
 final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
   let model: Content.Model
-  private let hostingController: NitroUiHostingController<NitroUiRoot<Content>>
+  private let hostingController: UIHostingController<NitroUiRoot<Content>>
   private let hostedView: UIView
 
   /// Set `true` by components that present something (Picker, DatePicker, Menu): they need a
@@ -156,7 +120,7 @@ final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
 
   init(model: Content.Model) {
     nitroUiAssertMainThread()
-    let controller = NitroUiHostingController(rootView: NitroUiRoot<Content>(model: model))
+    let controller = UIHostingController(rootView: NitroUiRoot<Content>(model: model))
     guard let hosted = controller.view else {
       fatalError("nitro-ui: UIHostingController has no view")
     }
@@ -173,9 +137,6 @@ final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
       controller.safeAreaRegions = []
     }
     addSubview(hosted)
-    // A presentation can be asked for before containment is settled and after it is gone, so the
-    // controller to fall back to is answered at present time.
-    controller.presenterProvider = { [weak self] in self?.containingViewController }
   }
 
   @available(*, unavailable)
@@ -566,11 +527,10 @@ final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
     return nil
   }
 
-  /// The controller to present from when no controller can adopt this one - a control inside a
-  /// navigation bar's or a tab bar's own view tree, or content laid straight into a window.
-  /// Navigation and tab controllers are skipped: they present what they hold, not this control, so
-  /// the answer is the controller the app's own modals come from. Presenting asks a controller to
-  /// act and cannot contradict the view tree the way `addChild` can.
+  /// The nearest controller to present from, for a control nothing owns - content laid straight
+  /// into a window, say. Navigation and tab controllers are skipped: they present what they hold,
+  /// not this control. Presenting asks a controller to act and cannot contradict the view tree the
+  /// way `addChild` can.
   private func findPresentingViewController() -> UIViewController? {
     var responder: UIResponder? = next
     while let current = responder {
