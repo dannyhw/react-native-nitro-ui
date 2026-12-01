@@ -41,6 +41,7 @@ export default function EditorScreen() {
     setPinned,
     moveToFolder,
     deleteNote,
+    discardEmptyNote,
   } = useNotes();
 
   const id = Number(noteId);
@@ -80,6 +81,13 @@ export default function EditorScreen() {
   // The field is uncontrolled, so leaving the screen is also when an unflushed
   // edit would otherwise be dropped.
   useEffect(() => flush, [flush]);
+
+  // Compose inserts a row so the editor has an id to open. Closing a note that
+  // was never written to takes it back out.
+  useEffect(() => {
+    if (compose == null) return;
+    return () => fire(discardEmptyNote(id));
+  }, [compose, id, discardEmptyNote]);
 
   // `compose` is a route flag set by the compose button: this note is one the
   // user started here, and that is the only case that asks for the caret.

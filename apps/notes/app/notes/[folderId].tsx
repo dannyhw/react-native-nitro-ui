@@ -87,7 +87,9 @@ export default function NotesListScreen() {
     const target = folderKey ?? folders[0]?.id;
     if (target == null) return;
     const note = await createNote(target);
-    if (note != null) router.push(`/editor/${note.id}`);
+    // `compose=1` tells the editor this note was started here: it takes the
+    // caret, and an empty one is discarded when the editor closes.
+    if (note != null) router.push(`/editor/${note.id}?compose=1`);
   }, [folderKey, folders, createNote, router]);
 
   const headerRight = useMemo(

@@ -173,9 +173,14 @@ export const mutations = {
   ): Promise<void> {
     await db.runAsync('UPDATE folders SET name = ? WHERE id = ?', name, id);
   },
+  /**
+   * `ON DELETE CASCADE` removes the notes; the transaction is what makes the
+   * folder and its notes go together or not at all.
+   */
   async deleteFolder(db: SQLite.SQLiteDatabase, id: number): Promise<void> {
-    await db.runAsync('DELETE FROM notes WHERE folder_id = ?', id);
-    await db.runAsync('DELETE FROM folders WHERE id = ?', id);
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM folders WHERE id = ?', id);
+    });
   },
   async insertNote(
     db: SQLite.SQLiteDatabase,
@@ -238,5 +243,15 @@ export const mutations = {
   },
   async deleteNote(db: SQLite.SQLiteDatabase, id: number): Promise<void> {
     await db.runAsync('DELETE FROM notes WHERE id = ?', id);
+  },
+  async discardEmptyNote(
+    db: SQLite.SQLiteDatabase,
+    id: number
+  ): Promise<boolean> {
+    const result = await db.runAsync(
+      "DELETE FROM notes WHERE id = ? AND TRIM(body) = ''",
+      id
+    );
+    return result.changes > 0;
   },
 };

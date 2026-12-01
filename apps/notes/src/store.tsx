@@ -32,6 +32,8 @@ export type NotesStore = State & {
   setPinned: (noteId: number, pinned: boolean) => Promise<void>;
   moveToFolder: (noteId: number, folderId: number) => Promise<void>;
   deleteNote: (noteId: number) => Promise<void>;
+  /** Drops a composed note that is still empty, which is how compose is undone. */
+  discardEmptyNote: (noteId: number) => Promise<void>;
 };
 
 const NotesContext = createContext<NotesStore | null>(null);
@@ -170,6 +172,16 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     await mutations.deleteNote(store, noteId);
   }, []);
 
+  const discardEmptyNote = useCallback(async (noteId: number) => {
+    const store = handle.current;
+    if (store == null) return;
+    if (!(await mutations.discardEmptyNote(store, noteId))) return;
+    setState((current) => ({
+      ...current,
+      notes: current.notes.filter((note) => note.id !== noteId),
+    }));
+  }, []);
+
   const value = useMemo<NotesStore>(() => {
     const counts = new Map<number, number>();
     for (const note of state.notes) {
@@ -192,6 +204,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       setPinned,
       moveToFolder,
       deleteNote,
+      discardEmptyNote,
     };
   }, [
     state,
@@ -203,6 +216,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     setPinned,
     moveToFolder,
     deleteNote,
+    discardEmptyNote,
   ]);
 
   return (
