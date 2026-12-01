@@ -15,8 +15,9 @@
  * machine's `/tmp`. A check that is about to hold leaves a `hold` marker here and
  * removes it when the finger comes up; while a marker stands, every screenshot this
  * machine can take is written here as `frame-<epoch ms>.png`, each renamed into place
- * so a reader never sees half a PNG. Frames are pruned after `FRAME_TTL_MS`, and a
- * check consumes what it measures, so at most a handful of frames exist at a moment.
+ * so a reader never sees half a PNG. A frame leaves with the `FRAME_TTL_MS` prune or
+ * when the recorder stops, and a marker older than `MARKER_STALE_MS` is taken for one
+ * whose test is gone, so neither outlives the check that made it.
  */
 
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ export const HELD_FRAMES_DIR_ENV = 'TEST_RUNNER_NITRO_UI_HELD_FRAMES_DIR';
 /** How long a frame stays where a check can still find it. */
 const FRAME_TTL_MS = 8_000;
 
-/** The most frames one check can be waiting for at once. */
+/** The file a check leaves in the directory while its finger is down. */
 const MARKER = 'hold';
 
 /** How often to look for a marker while nothing is held. */
