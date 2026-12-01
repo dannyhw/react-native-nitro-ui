@@ -7,7 +7,8 @@
 
 `apps/notes` is an Expo SDK 58 notes app that resolves `react-native-nitro-ui` to this repo's
 `src/`, is a workspace of the root `package.json`, is typechecked and linted by `gate.mjs check`,
-and has a CI job that builds its Android debug APK on every push. Folders → notes list → editor
+and has a CI job that builds its Android debug APK on the triggers `build-android` uses: pushes to
+`main`, pull requests and the merge queue. Folders → notes list → editor
 work on Android, with every control the brief named taken from the library: `Form`, `ListItem`,
 `SearchField`, `IconButton`, `Menu`, `ContextMenu`, `ConfirmationDialog`, `AlertDialog`,
 `TextField`, `BottomSheet`, `Switch`, `Button`. Notes live in `expo-sqlite`, seeded on first launch;
@@ -38,23 +39,18 @@ as both platforms.
 
 ## Gates
 
-| Gate | Result | Counts | Code tree | Duration | Load |
-| --- | --- | --- | --- | --- | --- |
-| `check` | **FAIL** | 272 tests / 28 suites | `fb3413cc7e45` | 21 m 45 s | start 2.5 / med 3.0 / max 7.3 |
-| `harness:ios` | missing | — | — | — | — |
-| `harness:android` | missing | — | — | — | — |
-| `real-input:ios` | missing | — | — | — | — |
-| `real-input:android` | missing | — | — | — | — |
-`need --for review`: **3 gate(s) missing for review: check, harness:ios, harness:android**.
+The generated table is the one in fix round 1 below: `check` is green on this tree and neither
+harness gate has ever run here. What round one actually did, written straight:
 
-The `check` row is a run I stopped, not a suite that failed. Every step before `test:tooling`
-finished green — 272 tests over 28 suites, `test:native` included — and the vitest run inside
-`test:tooling` then made no progress for 20 minutes while another task's `xcodebuild` test run and a
-Gradle daemon were live on this machine. It was killed rather than left holding the `check` lock, so
-this tree has no green `check` row yet, and the two harness gates were not reached inside the budget.
-
-
-`need --for review`: <!-- need -->
+`check` reached `test:tooling` with every earlier step green — 272 tests over 28 suites,
+`test:native` included — and went red there on
+`changesets.test.js > ignores every workspace that is not the published package`
+(`ENOENT … apps/*/package.json`), which this branch's `apps/*` workspace entry caused. A red test,
+not a hang, and the report should have said so at the time. That run also stalled 1208 s inside
+`lease.test.js > withLock` before its timeout: the file passes alone, this branch changes nothing
+under `scripts/`, and the suite leaves a real `/tmp/x` directory behind, so two `check` runs on one
+machine contend on it. Both are dealt with in fix round 1 — the workspace is named exactly, and the
+stray `/tmp/x` is gone.
 
 ## Red proofs
 
@@ -98,3 +94,35 @@ this tree has no green `check` row yet, and the two harness gates were not reach
 - The Android harness gates could not run inside this budget because `apps/**` asks for both
   platforms. Recommendation: leave them for the review round rather than narrow the path mapping in
   this pull request.
+## Fix round 1
+
+One commit per finding.
+
+- **M2** the twelve hand-drawn Android paths are deleted for official Material Symbols files
+  (`@expo/material-symbols`), and unpin gets `keep_off`. A Metro export of the app bundles 14
+  upstream vector drawables, so the paths resolve.
+- **M1, M3** the workspace names `apps/notes` and Changesets ignores it — the red
+  `changesets.test.js` — and gesture-handler is 3.4.0, so the nested `example/` copy is out of
+  `bun.lock`.
+- **M5, M6** no theme-attribute string is left in the app: UIKit semantics on iOS, Material 3
+  baseline hexes on Android, picked by appearance; dark starts from `DarkTheme`.
+- **M7, N3–N6** one caret request per compose screen; a compose note closed empty is deleted; a
+  folder delete is one transaction; the editor pops before it deletes; header buttons outside render.
+- **M4, N1, N2, N7, M8** citations re-pointed, the deferral result moved into finding 1, the
+  spinner role written up as deliberate, the four filed findings link their issues, and the README
+  narrowed to what each platform shows today.
+
+Gates on this tree:
+
+| Gate | Result | Counts | Code tree | Duration | Load |
+| --- | --- | --- | --- | --- | --- |
+| `check` | **PASS** | 2307 tests / 107 suites | `25c9e7bddef5` | 54.8 s | start 13.7 / med 13.7 / max 17.8 |
+| `harness:ios` | missing | — | — | — | — |
+| `harness:android` | missing | — | — | — | — |
+| `real-input:ios` | missing | — | — | — | — |
+| `real-input:android` | missing | — | — | — | — |
+
+`need --for review` asks only for the two harness gates. Both need a device: the machine keeps two
+live leases, FIX41 and FIX42 hold them, and EX1 queued at 00:58 and has taken nothing it does not
+own — so those gates and the light/dark device walk are still owed. Review rounds on `8e876b4e` and
+`8ed8c93d` left inline comments this clone cannot read: there is no PR for this branch here.
