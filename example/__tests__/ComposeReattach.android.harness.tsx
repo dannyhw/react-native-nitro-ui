@@ -1,9 +1,10 @@
+import type { ReactElement } from 'react';
 import {
   PixelRatio,
   processColor,
   TurboModuleRegistry,
   View,
-} from "react-native";
+} from 'react-native';
 import {
   afterEach,
   cleanup,
@@ -11,8 +12,8 @@ import {
   expect,
   it,
   render,
-} from "react-native-harness";
-import { Button, Host, nitroUiCore } from "react-native-nitro-ui";
+} from 'react-native-harness';
+import { Button, Host, nitroUiCore } from 'react-native-nitro-ui';
 
 /**
  * A control on a screen that a native stack covers and then uncovers.
@@ -26,7 +27,7 @@ import { Button, Host, nitroUiCore } from "react-native-nitro-ui";
  * classes.
  */
 
-const TINT_CSS = "#FF00A0";
+const TINT_CSS = '#FF00A0';
 const TINT = processColor(TINT_CSS) as number;
 
 /** The least ink a filled Button's box must hold to count as drawn. */
@@ -37,7 +38,7 @@ type HarnessUiModule = {
   queryByTestId(testId: string): ViewInfo | null;
 };
 const harnessUi = TurboModuleRegistry.getEnforcing(
-  "HarnessUI",
+  'HarnessUI'
 ) as unknown as HarnessUiModule;
 
 type Ink = {
@@ -52,7 +53,7 @@ type ProbeModule = {
   paintedInk(
     testTag: string,
     colorArgb: number,
-    tolerance: number,
+    tolerance: number
   ): Promise<Ink>;
   /** The box the moved control now occupies: the container that owns its composition. */
   fragmentInk(colorArgb: number, tolerance: number): Promise<Ink>;
@@ -65,7 +66,7 @@ let probe: ProbeModule | null = null;
 async function probeModule(): Promise<ProbeModule> {
   if (probe == null) {
     probe = TurboModuleRegistry.getEnforcing(
-      "NitroUiProbe",
+      'NitroUiProbe'
     ) as unknown as ProbeModule;
   }
   return probe;
@@ -77,7 +78,7 @@ function sleep(ms: number): Promise<void> {
 
 async function waitForBox(
   testId: string,
-  timeoutMs = 10000,
+  timeoutMs = 10000
 ): Promise<ViewInfo> {
   const deadline = nitroUiCore.now() + timeoutMs;
   for (;;) {
@@ -87,7 +88,7 @@ async function waitForBox(
     }
     if (nitroUiCore.now() > deadline) {
       throw new Error(
-        `No element with testID "${testId}" within ${timeoutMs}ms.`,
+        `No element with testID "${testId}" within ${timeoutMs}ms.`
       );
     }
     await sleep(50);
@@ -99,7 +100,7 @@ function describeInk(what: string, ink: Ink): string {
     `${what}: box=${ink.width}x${ink.height}px ink=${ink.inkCount} ` +
     `opaque=${ink.opaqueCount} top=#${(ink.topColor >>> 0)
       .toString(16)
-      .padStart(8, "0")}x${ink.topColorCount}`
+      .padStart(8, '0')}x${ink.topColorCount}`
   );
 }
 
@@ -107,7 +108,7 @@ function expectDrawn(what: string, ink: Ink, atLeast: number): void {
   if (ink.inkCount < atLeast) {
     throw new Error(
       `${describeInk(what, ink)} - expected at least ${atLeast} pixels of ` +
-        `${TINT_CSS}.`,
+        `${TINT_CSS}.`
     );
   }
 }
@@ -119,7 +120,7 @@ function expectDrawn(what: string, ink: Ink, atLeast: number): void {
  */
 async function popBackToTheControl(
   testId: string,
-  renderControl: () => JSX.Element,
+  renderControl: () => ReactElement
 ): Promise<void> {
   const inkModule = await probeModule();
   const { unmount } = await render(renderControl());
@@ -128,8 +129,8 @@ async function popBackToTheControl(
     const box = await waitForBox(testId);
     await sleep(250);
     const mounted = await inkModule.paintedInk(testId, TINT, 26);
-    console.log(describeInk("mounted", mounted));
-    expectDrawn("mounted", mounted, MINIMUM_INK);
+    console.log(describeInk('mounted', mounted));
+    expectDrawn('mounted', mounted, MINIMUM_INK);
 
     // Cover it: the control composes under an owner of its own, the way it does inside a
     // fragment's view. It has to draw there, or the pop below moves nothing that matters.
@@ -137,14 +138,14 @@ async function popBackToTheControl(
     moved = true;
     console.log(`pushUnderFragment: ${pushed}`);
     const underFragment = await fragmentInk(inkModule);
-    console.log(describeInk("under a fragment owner", underFragment));
+    console.log(describeInk('under a fragment owner', underFragment));
     const px = PixelRatio.get();
     expect(
       Math.abs(underFragment.width - box.width * px),
       `the container is ${underFragment.width}px wide and "${testId}" is ` +
-        `${box.width}dp at ${px}px/dp`,
+        `${box.width}dp at ${px}px/dp`
     ).toBeLessThanOrEqual(2);
-    expectDrawn("under a fragment owner", underFragment, MINIMUM_INK);
+    expectDrawn('under a fragment owner', underFragment, MINIMUM_INK);
 
     // Uncover it: the owner the composition belongs to is destroyed while the control is
     // detached, and the same view re-attaches under a new one.
@@ -154,15 +155,15 @@ async function popBackToTheControl(
     // view must still be holding a composition that its owner's death has already disposed.
     expect(
       popped,
-      "destroying the owner left the control in this state, which is not the broken one",
+      'destroying the owner left the control in this state, which is not the broken one'
     ).toMatch(/afterDestroy=\{[^}]*hasComposition=true\|disposed=true/);
     const after = await fragmentInk(inkModule);
-    console.log(describeInk("after the pop", after));
-    expectDrawn("after the pop", after, MINIMUM_INK);
+    console.log(describeInk('after the pop', after));
+    expectDrawn('after the pop', after, MINIMUM_INK);
     expect(
       after.inkCount,
       `the pop left ${after.inkCount} of the ${underFragment.inkCount} ink pixels the ` +
-        `control drew on the covered screen (${describeInk("after", after)})`,
+        `control drew on the covered screen (${describeInk('after', after)})`
     ).toBeGreaterThanOrEqual(underFragment.inkCount * 0.5);
   } finally {
     if (moved) {
@@ -177,13 +178,13 @@ async function fragmentInk(probe: ProbeModule): Promise<Ink> {
   return probe.fragmentInk(TINT, 26);
 }
 
-describe("ComposeReattach", () => {
+describe('ComposeReattach', () => {
   afterEach(() => {
     cleanup();
   });
 
-  it("draws a control again after a stack pop destroys the owner it composed under", async () => {
-    await popBackToTheControl("pop-button", () => (
+  it('draws a control again after a stack pop destroys the owner it composed under', async () => {
+    await popBackToTheControl('pop-button', () => (
       <View style={{ padding: 24 }}>
         <Button
           title="Save"
@@ -195,8 +196,8 @@ describe("ComposeReattach", () => {
     ));
   });
 
-  it("draws a Host group again after the same pop", async () => {
-    await popBackToTheControl("pop-host", () => (
+  it('draws a Host group again after the same pop', async () => {
+    await popBackToTheControl('pop-host', () => (
       <View style={{ padding: 24 }}>
         <Host testID="pop-host" style={{ width: 320 }}>
           <Button title="Save" variant="filled" tintColor={TINT_CSS} />
