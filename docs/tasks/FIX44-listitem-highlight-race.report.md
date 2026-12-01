@@ -1,6 +1,7 @@
 # FIX44 — the iOS row-highlight check reads its held frame outside XCTest
 
-**Branch:** `task/FIX44-listitem-highlight-race` (from `main` at `38c76d33`) · **Round:** 1 of up to 3 ·
+**Branch:** `task/FIX44-listitem-highlight-race` (from `main` at `38c76d33`) ·
+**Round:** 1 of up to 3, fix round 1 appended ·
 **Lease:** `FIX44-m7ubs` (`nitro-ui A` / Metro `8295`) — released, device left booted
 
 ## Summary
@@ -41,13 +42,13 @@ marker protocol has a vitest with the capture injected.
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `f022d1d85792` | 57.4 s | start 9.7 / med 11.1 / max 15.9 |
-| `harness:ios` | **PASS** | 630 tests / 32 suites + isolated 6 tests / 3 suites | `f022d1d85792` (harness:ios digest) | 14 m 54 s | start 5.7 / med 5.2 / max 9.2 |
+| `check` | **PASS** | 2311 tests / 108 suites | `1fb9fa785f67` | 54.6 s | start 6.4 / med 10.1 / max 11.2 |
+| `harness:ios` | **FAIL** (completed: 1 of 32 units re-run, attempt 1) | 1 failed of 27 tests / 1 suites | `1fb9fa785f67` (harness:ios digest) | 33.4 s + full run 14 m 55 s | start 4.8 / med 4.9 / max 5.2 |
 | `harness:android` | **PASS** (from `merge/compose-reattach`) | 688 tests / 33 suites + isolated 6 tests / 3 suites | `f03c4b10078e` (harness:android digest) | 19 m 00 s | start 15.5 / med 4.7 / max 18.7 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |
-| `real-input:ios:--control:list-item` | **PASS** | — | `f022d1d85792` (real-input:ios digest) | 3 m 58 s | start 14.5 / med 7.7 / max 14.5 |
-
+| `real-input:ios:--control:form` | **PASS** | — | `1fb9fa785f67` (real-input:ios digest) | 7 m 36 s | start 10.1 / med 8.6 / max 12.5 |
+| `real-input:ios:--control:list-item` | **PASS** | — | `1fb9fa785f67` (real-input:ios digest) | 4 m 05 s | start 8.4 / med 8.1 / max 10.6 |
 
 ## Red proofs
 
@@ -59,6 +60,17 @@ marker protocol has a vitest with the capture injected.
   exception, and the press-count assertion above it stayed green, as expected because
   `highlightPainted` is read by no real-input assertion. Mutation reverted and the app rebuilt, so
   the tree the table shows is the unmutated `f022d1d85792`.
+- `testRealInputA11y` → scratch: leave the `hold` marker, wait 3 s, `XCTFail` (reverted after) →
+  run red at `RealInputTests.swift:213: error: … SCRATCH mutation: a case that ends with the marker
+  standing`, its own message and no XCTest exception, while a one-second sampler of the recorder's
+  directory saw 7 frames during those 3 s, the marker gone at the next sample after the failure, and
+  no further frame in the 87 s of `testRealInputListItem` that ran after it — an interrupted case
+  leaves neither a capture running nor a marker behind. Both highlight checks in that case still
+  measured their drop (0.9765 → 0.9338, 0.9451 → 0.8650).
+- `ios-held-frames.mjs` → stale-marker branch disabled (`if (false && …)`) →
+  `real-input-ios-held-frames.test.js:167` "drops a marker no test still holds, and answers the
+  next one" red, because no line ever said the marker was stale and the recorder went on
+  photographing a press no test is holding.
 
 ## Files changed
 
@@ -81,9 +93,45 @@ marker protocol has a vitest with the capture injected.
   still the part that fails late and unrelated-looking.
 - gates: `need --for review` treats `scripts/real-input/*` as both platforms, so a test-only iOS fix is
   asked for `harness:ios` as well.
+- Flaky: `bench --dry-run` "says which release tag it picked, and refuses when there is none"
+  (`scripts/__tests__/bench-dry-run.test.js:519`), 2026-12-01, `check` started 12:45:19 UTC — seen
+  once: `Compare: refused - could not extract v9.9.0: spawnSync tar EPIPE` at 8.98 load over 10
+  cores, in a file this task does not touch, green on the next run of the same tree.
+- real-input:ios: a highlight measured from no frame inside the press window is still a green — it
+  prints UNSAMPLED and passes, while a run that took no frame at all is a red, and `ios-run.mjs`
+  surfaces neither. A `ready` file from the recorder, or one more directory read after a grace, would
+  settle both halves; the review calls this N2 and it is not this task's fix.
 
 ## Questions for orchestrator
 
+- `harness:ios` is red on this tree, twice, at `example/__tests__/Form.harness.tsx` "Form row boxes
+  (X29 r2) hands no row back as a loss across 400 pt scrolls (X29 r2, item 1)": the full run of
+  12:59:12 UTC
+  died waiting for "cycle 4: the list to have scrolled down from 226.67 pt", and the `--rerun-failed`
+  completion of 13:14:37 at the same assertion one cycle earlier, "cycle 3", both with every loss and
+  give-up counter at 0 — the scroll stopped landing, no row went missing. Two reds is not a flake, so
+  it is not recorded as one, and nothing this task touched is in that binary: the change is the
+  UI-test bundle, `scripts/real-input/*` and a tooling test, and the harness ran the app
+  `build-app.mjs` had just stamped fresh at `1fb9fa785f67`. Either (a) someone runs `harness:ios` on
+  `main` to say whether it is already red there - 15 device minutes this task's budget no longer has -
+  or (b) the X29 r2 scroll case gets a bug brief with these two logs. Recommend (a) by whoever
+  reviews, then (b): this task cannot turn that gate green and should not be held for it.
 - The dropped tap at 11:40:52: (a) accept it — this task did not touch that assertion, no marker stood
   while those taps were sent, and `real-input:ios` at merge runs alone and decides it; or (b) a flake
   pass on it (30 minutes, two device runs of reproduction). Recommend (a).
+
+## Fix round 1
+
+M1: a case XCTest ends inside the hold never reached the line that lifted the `hold` marker, and a
+standing marker has this machine screenshot every later case of the run. `tearDown` lifts it now,
+`ios-held-frames.mjs` drops a marker whose mtime is older than `MARKER_STALE_MS` (15 s) and says so in
+the run's log, and `HeldFramesWatch.collect` ends at a 60 s deadline as well as at `stop()`. N1: the
+header and the `MARKER` comment describe the file they sit on. N3: `startHeldFrames` takes its capture
+command as a parameter and `scripts/__tests__/real-input-ios-held-frames.test.js` covers no capture
+without a marker, captures while one stands, a stale marker dropped and the next one answered, and the
+directory gone at `stop()`. N4: the 11:40:52 tap and the `check` red are flake lines, N2 is a
+follow-up line, the Summary is paragraphs again and the table is regenerated for `1fb9fa785f67`.
+
+The marker protocol is shared, so both controls ran on lease `FIX44-odisr` (released, device left
+booted): `--control list-item` 4 m 05 s and `--control form` 7 m 36 s, green, `check` green. Not done:
+`harness:ios`, red above at a Form scroll case this task does not touch.
