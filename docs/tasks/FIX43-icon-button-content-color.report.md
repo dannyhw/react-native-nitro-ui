@@ -45,7 +45,7 @@ light on this emulator, `#C9CAD4` in dark.
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `1163c280fb29` | 54.4 s | start 2.9 / med 8.5 / max 8.8 |
+| `check` | **PASS** | 2307 tests / 107 suites | `1163c280fb29` | 55.0 s | start 1.9 / med 8.0 / max 9.4 |
 | `harness:ios` | **PASS** (completed: 1 of 32 units re-run, attempt 1) | 27 tests / 1 suites | `1163c280fb29` (harness:ios digest) | 23.0 s + full run 15 m 07 s | start 4.1 / med 4.8 / max 5.1 |
 | `harness:android` | **PASS** | 693 tests / 34 suites + isolated 6 tests / 3 suites | `1163c280fb29` (harness:android digest) | 18 m 56 s | start 2.6 / med 3.5 / max 11.8 |
 | `real-input:ios` | missing | — | — | — | — |
@@ -100,3 +100,28 @@ light on this emulator, `#C9CAD4` in dark.
 - README: `docs/images/components/icon-button-android.png` is the light-mode shot the fix
   changes (the bare glyph and ring are no longer pure black). Retaken shots were outside this
   round's budget.
+- CONTRIBUTING, "README screenshots": the `initialSelection` example is wrong for a camelCase
+  story file — the id is `toId` of the file name, which keeps its capitals folded but adds no
+  separator, so `IconButton.stories.tsx` is `iconbutton--variants` and the kebab form the
+  parenthetical describes answers `NoStoryMatchError`.
+
+## Fix round 1
+
+**M1 is done** — `docs/images/components/icon-button-android.png` is retaken from this branch's
+build, whose stamp was fresh. Light mode, the lease's API 35 emulator (`emulator-5574`),
+Storybook cold-launched into the `IconButton` `Variants` story by a scratch
+`initialSelection`, since restored; the app pointed at Metro on 9295 by the `debug_http_host`
+preference and `adb reverse`, both removed afterwards.
+
+Same framing: `magick -crop 1080x1510+0+190 +repage -resize 720x`, the offset for which every
+pixel the fix does not touch is bit-identical to the shot it replaces.
+
+Beside the old file 5,913 of 725,040 pixels differ, and they are exactly the two variants' ink.
+The bare standard and outlined glyphs go from `#000000` to the scheme's slate
+`onSurfaceVariant` (`#3A3E46` here), the outlined ring from a neutral grey (`#9C9C9C`) to its own
+glyph's ink, and a disabled outlined button's full-strength black ring is the dimmed token
+(`#B4B5B9`) — the tone its disabled glyph already wears, and now the unchecked outlined toggle's
+too. A disabled standard glyph went from dimmed black to the dimmed slate. Filled, tonal, every
+caption and the checked toggles: no changed pixels.
+
+`check` re-run green (55.0 s) and `need --for review` is satisfied; no other gate moved.
