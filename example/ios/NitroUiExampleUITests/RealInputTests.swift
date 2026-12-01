@@ -159,6 +159,13 @@ final class RealInputTests: XCTestCase {
   /// app to idle, and a highlight on its way out is not one that was held.
   fileprivate static let heldFrameTail: TimeInterval = 0.6
 
+  /// The environment a run names its held-frame directory under, and the file a check
+  /// leaves in that directory while its finger is down. One marker is enough to have the
+  /// machine driving the simulator screenshot the screen for the rest of the run, so the
+  /// two names live in one place: the lift has to find the file the press left.
+  private static let heldFramesDirEnv = "NITRO_UI_HELD_FRAMES_DIR"
+  private static let heldFramesMarker = "hold"
+
   /// A debug build loads its bundle from Metro, so the first render is not
   /// instant - especially on a machine running several tasks at once.
   private let firstRenderTimeout: TimeInterval = 120
@@ -180,6 +187,14 @@ final class RealInputTests: XCTestCase {
   }
 
   override func tearDown() {
+    // A press XCTest ends early - a failed assertion inside the hold, an element that
+    // stopped resolving - never reaches the line that lifts the marker, and the recorder
+    // answers a standing marker with a frame until the run ends.
+    if let framesDir = heldFramesDirectory() {
+      try? FileManager.default.removeItem(
+        at: framesDir.appendingPathComponent(Self.heldFramesMarker)
+      )
+    }
     app = nil
     super.tearDown()
   }
@@ -5698,6 +5713,13 @@ final class RealInputTests: XCTestCase {
     )
   }
 
+  /// The directory the run's held-frame recorder writes into, or nil when this run started
+  /// no recorder. The recorder lives on this machine, outside the simulator.
+  private func heldFramesDirectory() -> URL? {
+    ProcessInfo.processInfo.environment[Self.heldFramesDirEnv]
+      .map(URL.init(fileURLWithPath:))
+  }
+
   /// The cell's own highlight: one row's average luminance at rest and inside a held press.
   /// UIKit paints it and React never hears about it, so the witness is the screen.
   ///
@@ -5723,10 +5745,7 @@ final class RealInputTests: XCTestCase {
       XCTFail("could not read the pixels of \(what) (\(identifier)) at rest, so the highlight cannot be measured.")
       return
     }
-    guard
-      let framesDir = ProcessInfo.processInfo.environment["NITRO_UI_HELD_FRAMES_DIR"]
-        .map(URL.init(fileURLWithPath:))
-    else {
+    guard let framesDir = heldFramesDirectory() else {
       XCTFail(
         "no NITRO_UI_HELD_FRAMES_DIR: the frame a row's highlight is measured from has to "
           + "come from outside XCTest while the press is in flight, and only the run knows "
@@ -5746,7 +5765,7 @@ final class RealInputTests: XCTestCase {
     // The recorder answers a marker with a frame about every half second, so several of
     // them land inside a press this long.
     try? "real-input".write(
-      to: framesDir.appendingPathComponent("hold"),
+      to: framesDir.appendingPathComponent(Self.heldFramesMarker),
       atomically: true,
       encoding: .utf8
     )
@@ -5754,7 +5773,9 @@ final class RealInputTests: XCTestCase {
     let pressBegan = Date()
     element.press(forDuration: hold)
     let pressEnded = Date()
-    try? FileManager.default.removeItem(at: framesDir.appendingPathComponent("hold"))
+    try? FileManager.default.removeItem(
+      at: framesDir.appendingPathComponent(Self.heldFramesMarker)
+    )
     watched.stop()
     _ = group.wait(timeout: .now() + 10)
 
@@ -6509,10 +6530,16 @@ private final class HeldFramesWatch {
     return frames
   }
 
-  /// Takes in every frame written into `directory` until `stop` is called.
-  func collect(in directory: URL) {
+  /// Takes in every frame written into `directory` until `stop` is called or `deadline`
+  /// passes.
+  ///
+  /// The deadline is for the press this thread cannot see: a test that XCTest ends inside
+  /// the hold never reaches `stop`, and a thread reading a directory for the rest of the
+  /// run is load the cases after it pay for. A check that is asked to wait does so for
+  /// seconds, so a minute is never the reason a frame was missed.
+  func collect(in directory: URL, deadline: Date = Date(timeIntervalSinceNow: 60)) {
     let finder = FileManager.default
-    while true {
+    while Date() < deadline {
       let names = (try? finder.contentsOfDirectory(atPath: directory.path)) ?? []
       let found = names.filter { $0.hasPrefix("frame-") && $0.hasSuffix(".png") }
         .map { directory.appendingPathComponent($0) }

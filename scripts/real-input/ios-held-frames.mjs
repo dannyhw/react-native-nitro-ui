@@ -35,6 +35,13 @@ const MARKER = 'hold';
 /** How often to look for a marker while nothing is held. */
 const POLL_MS = 40;
 
+/**
+ * How long a `hold` marker may stand before it is taken for one no test still holds.
+ * A press takes about 2.5 s, and the machine's own screenshot costs land on top of
+ * that, so anything past this bound was left behind by a check that never came back.
+ */
+const MARKER_STALE_MS = 15_000;
+
 /** How many failed captures in a row end the recorder - a device that has gone. */
 const CAPTURE_FAILURES = 20;
 
@@ -115,8 +122,20 @@ export function startHeldFrames({ udid, log = () => {} }) {
   const done = (async () => {
     let failures = 0;
     while (!stopped) {
-      if (!fs.existsSync(marker)) {
+      const held = fs.statSync(marker, { throwIfNoEntry: false });
+      if (held === undefined) {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+        continue;
+      }
+      if (Date.now() - held.mtimeMs > MARKER_STALE_MS) {
+        // A check that XCTest ends mid-press never lifts its own marker. Left alone it
+        // would have this machine screenshot the screen, about half a second at a time,
+        // for every later case of the run.
+        fs.rmSync(marker, { force: true });
+        log(
+          `held frames: a marker older than ${String(MARKER_STALE_MS / 1000)}s was left ` +
+            `behind in ${dir}, so it was removed and nothing more is taken for it.`
+        );
         continue;
       }
       if (await takeFrame()) {
