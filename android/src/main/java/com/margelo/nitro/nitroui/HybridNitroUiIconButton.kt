@@ -19,6 +19,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -603,6 +604,24 @@ private class IconButtonHost(
 
   @Composable
   override fun Component(model: IconButtonModel) {
+    val tint = model.tintColor
+    // The ink Material draws this control's glyph and ring in. `filled` and `tonal` take their
+    // ink from their container's role, so what the theme provides passes through untouched.
+    // `standard` and `outlined` have no container: Material reads their content colour, and an
+    // outlined one its ring, out of the ambient content colour, and a hosted composition has no
+    // `Surface` above the control to fill it in - the scheme's icon-button token goes here.
+    val ink =
+      if (model.variant.tintsContainer) {
+        LocalContentColor.current
+      } else {
+        tint?.let { ComposeColor(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+      }
+    CompositionLocalProvider(LocalContentColor provides ink) { IconButtonControl(model) }
+  }
+
+  /** The Material control, in the ambient ink [Component] chose for the variant. */
+  @Composable
+  private fun IconButtonControl(model: IconButtonModel) {
     val variant = model.variant
     val toggle = model.isToggle
     val selected = model.displayed
