@@ -406,29 +406,23 @@ static void NitroUiPresentations(UIViewController *hosting, NSMutableArray<NSStr
   NitroUiCollectPresentations(hosting, edges, hostingPresenters);
 }
 
-/** Waits on the main queue, `stepMs` at a time, until `ready` holds or `timeoutMs` runs out, and
- * then answers on the same queue. A presentation UIKit starts on an action is not there yet on
- * that action's own turn. */
+/** Checks `ready` on the main queue, `stepMs` apart, until it holds or `timeoutMs` runs out, and
+ * answers on that queue. A presentation UIKit starts from an action is not there yet on that
+ * action's own turn, so reading it needs a later one. */
 static void NitroUiAwaitOnMain(NSTimeInterval stepMs, NSTimeInterval timeoutMs,
                                BOOL (^ready)(void), void (^done)(BOOL satisfied)) {
-  __block NSTimeInterval waited = 0;
-  __block void (^step)(void) = nil;
-  step = ^{
-    if (ready()) {
-      step = nil;
-      done(YES);
-      return;
-    }
-    if (waited >= timeoutMs) {
-      step = nil;
-      done(NO);
-      return;
-    }
-    waited += stepMs;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(stepMs * NSEC_PER_MSEC)),
-                   dispatch_get_main_queue(), step);
-  };
-  step();
+  if (ready()) {
+    done(YES);
+    return;
+  }
+  if (timeoutMs <= stepMs) {
+    done(NO);
+    return;
+  }
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(stepMs * NSEC_PER_MSEC)),
+                 dispatch_get_main_queue(), ^{
+                   NitroUiAwaitOnMain(stepMs, timeoutMs - stepMs, ready, done);
+                 });
 }
 
 @interface NitroUiBarProbe : NSObject <RCTBridgeModule>
