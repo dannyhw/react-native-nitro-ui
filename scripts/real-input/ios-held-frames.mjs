@@ -41,7 +41,7 @@ const POLL_MS = 40;
  * A press takes about 2.5 s, and the machine's own screenshot costs land on top of
  * that, so anything past this bound was left behind by a check that never came back.
  */
-const MARKER_STALE_MS = 15_000;
+export const MARKER_STALE_MS = 15_000;
 
 /** How many failed captures in a row end the recorder - a device that has gone. */
 const CAPTURE_FAILURES = 20;
@@ -66,9 +66,11 @@ export function heldFramesDir(udid) {
  * @param {object} options
  * @param {string} options.udid the simulator to take its screen from
  * @param {(line: string) => void} [options.log] where to say what went wrong
+ * @param {string} [options.command] what takes one frame; the file to write is the last
+ *   argument it is given
  * @returns {{dir: string, stop: () => void}} the directory to name to the test, and how to end the recorder
  */
-export function startHeldFrames({ udid, log = () => {} }) {
+export function startHeldFrames({ udid, log = () => {}, command = 'xcrun' }) {
   const dir = heldFramesDir(udid);
   const marker = path.join(dir, MARKER);
   fs.rmSync(dir, { recursive: true, force: true });
@@ -83,7 +85,7 @@ export function startHeldFrames({ udid, log = () => {} }) {
       const final = path.join(dir, `frame-${String(Date.now())}.png`);
       const part = `${final}.part`;
       const child = spawn(
-        'xcrun',
+        command,
         ['simctl', 'io', udid, 'screenshot', '--type', 'png', part],
         { stdio: 'ignore' }
       );
