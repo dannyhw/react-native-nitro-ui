@@ -2,6 +2,7 @@ package com.margelo.nitro.nitroui.core
 
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -26,17 +27,33 @@ object NitroUiMaterialTheme {
   private val baselineRoots = AtomicInteger(0)
   private val otherRoots = AtomicInteger(0)
 
+  // The scheme of the theme root that composed last. Read by tests, which cannot ask the
+  // device's palette themselves; written on the UI thread and read from another.
+  @Volatile private var dark = false
+
+  @Volatile private var onSurfaceVariant: Color? = null
+
+  @Volatile private var primary: Color? = null
+
   /** Content subtrees created under a theme root; switching the theme must not add to it. */
   private val contentCreated = AtomicInteger(0)
 
   internal fun noteContentCreated(): Int = contentCreated.incrementAndGet()
 
-  internal fun noteComposed(motionScheme: MotionScheme) {
+  internal fun noteComposed(
+    motionScheme: MotionScheme,
+    dark: Boolean,
+    onSurfaceVariant: Color,
+    primary: Color,
+  ) {
     when {
       motionScheme === MotionScheme.expressive() -> expressiveRoots.incrementAndGet()
       motionScheme === MotionScheme.standard() -> baselineRoots.incrementAndGet()
       else -> otherRoots.incrementAndGet()
     }
+    this.dark = dark
+    this.onSurfaceVariant = onSurfaceVariant
+    this.primary = primary
   }
 
   fun report(): String =
@@ -44,5 +61,10 @@ object NitroUiMaterialTheme {
       ";expressive=${expressiveRoots.get()}" +
       ";baseline=${baselineRoots.get()}" +
       ";other=${otherRoots.get()}" +
-      ";created=${contentCreated.get()}"
+      ";created=${contentCreated.get()}" +
+      ";dark=$dark" +
+      ";onSurfaceVariant=" +
+      (onSurfaceVariant?.toRgbHex() ?: "none") +
+      ";primary=" +
+      (primary?.toRgbHex() ?: "none")
 }

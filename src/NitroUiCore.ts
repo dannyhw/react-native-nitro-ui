@@ -48,9 +48,11 @@ export function nitroUiNativeCore(): NitroUiCore {
  * `prewarm`.
  *
  * `materialThemeReport()` is the Android theme's state for tests: the setting
- * `setMaterialTheme` chose and how many theme roots composed under each Material
- * motion scheme (`'setting=expressive;expressive=3;baseline=0;other=0'`), or `''`
- * on iOS.
+ * `setMaterialTheme` chose, how many theme roots composed under each Material
+ * motion scheme, and the colour scheme of the last root that composed: dark or
+ * light, plus its `onSurfaceVariant` and `primary` tokens - e.g.
+ * `setting=expressive;expressive=3;baseline=0;other=0;dark=true;primary=D0BCFF`,
+ * or `''` on iOS.
  */
 export const nitroUiCore: {
   now(): number;

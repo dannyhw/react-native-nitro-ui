@@ -161,6 +161,31 @@ async function waitForTestId(testId: string, timeoutMs = 10000) {
   return screen.findByTestId(testId);
 }
 
+/**
+ * The scheme's icon-button content colour, as the theme on this device names it. A control
+ * with no container draws its own glyph and ring in it, so no test can name that colour as
+ * a constant: the emulator's palette decides it, and it differs between light and dark.
+ */
+async function waitForSchemeInk(what: string): Promise<string> {
+  return pollUntil(
+    () => {
+      const at = nitroUiCore.materialThemeReport().indexOf('onSurfaceVariant=');
+      if (at === -1) return null;
+      const hex = nitroUiCore
+        .materialThemeReport()
+        .slice(at + 'onSurfaceVariant='.length)
+        .split(';')[0];
+      return hex === 'none' || hex === '' ? null : `#${hex}`;
+    },
+    () =>
+      new Error(
+        `${what}: the theme never named its icon-button colour - ` +
+          `"${nitroUiCore.materialThemeReport()}". A control must compose before the ` +
+          'scheme can be read.'
+      )
+  );
+}
+
 function handleOf(testId: string): IconButtonHandle {
   const handle = handles.get(testId);
   if (handle == null) {
@@ -1191,10 +1216,6 @@ describe('IconButton · G23', () => {
     // The mid-grey the native sampler paints behind the control it draws, which is what
     // a translucent border blends with.
     const BACKDROP = '#808080';
-    // Without a `tintColor` the control keeps Material's own ring, in the content colour the
-    // host leaves it with, so these four are read against each other and not against a colour.
-    const INK = '#000000';
-    const ink = processColor(INK) as number;
     const tintedIds = [
       'outline-enabled',
       'outline-disabled',
@@ -1290,6 +1311,15 @@ describe('IconButton · G23', () => {
     for (const id of tintedIds) {
       reports.set(id, await pixelProbe(id, tint, id));
     }
+    // Without a `tintColor` the control keeps Material's own ring, in the scheme's
+    // icon-button colour. The device names it - black is what an unset content colour
+    // draws, not what these four are meant to draw in - and iOS, where the probe refuses,
+    // keeps a seed whose answer is never read.
+    const INK =
+      Platform.OS === 'android'
+        ? await waitForSchemeInk('the untinted ring read')
+        : '#000000';
+    const ink = processColor(INK) as number;
     for (const id of plainIds) {
       reports.set(id, await pixelProbe(id, ink, id));
     }
