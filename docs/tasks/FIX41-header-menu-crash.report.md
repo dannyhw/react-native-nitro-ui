@@ -45,12 +45,13 @@ nothing into the bar.
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `d4bd0bf6bda8` | 54.0 s | start 4.3 / med 7.3 / max 9.2 |
-| `harness:ios` | **PASS** | 638 tests / 33 suites + isolated 6 tests / 3 suites | `d4bd0bf6bda8` (harness:ios digest) | 14 m 40 s | start 3.3 / med 4.7 / max 7.8 |
-| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `d4bd0bf6bda8` (harness:android digest) | 18 m 31 s | start 5.8 / med 4.7 / max 17.2 |
+| `check` | **PASS** | 2307 tests / 107 suites | `03654d6339ca` | 54.4 s | start 15.2 / med 15.2 / max 18.3 |
+| `harness:ios` | **FAIL** | 4 failed of 639 tests / 33 suites + isolated 6 tests / 3 suites | `03654d6339ca` (harness:ios digest) | 15 m 11 s | start 12.9 / med 5.1 / max 12.9 |
+| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `03654d6339ca` (harness:android digest) | 18 m 43 s | start 12.9 / med 4.8 / max 12.9 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |
-| `harness:ios:NavigationBar` | **PASS** | 8 tests / 1 suites | `d4bd0bf6bda8` (harness:ios digest) | 12.4 s | start 5.3 / med 5.1 / max 5.3 |
+| `harness:ios:HostPopups` | **PASS** | 4 tests / 1 suites | `03654d6339ca` (harness:ios digest) | 13.8 s | start 2.8 / med 3.8 / max 4.8 |
+| `harness:ios:NavigationBar` | **PASS** | 9 tests / 1 suites | `03654d6339ca` (harness:ios digest) | 15.2 s | start 23.5 / med 18.7 / max 23.5 |
 | `harness:ios:NavigationBar:-t:draws%20a%20Menu` | stale | 1 failed of 8 tests / 1 suites | 021f5c0bc890 (not this tree) | 11.5 s | start 5.1 / med 5.7 / max 6.3 |
 | `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Clands%20a%20pop%20back` | stale | 8 tests / 1 suites | db7daf99c9ed (not this tree) | 10.0 s | start 3.7 / med 3.8 / max 3.9 |
 | `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Copens%20a%20Picker%20popup` | stale | 0 tests / 1 suites | db7daf99c9ed (not this tree) | 9.8 s | start 3.9 / med 4.5 / max 5.1 |
@@ -66,6 +67,7 @@ nothing into the bar.
 | `harness:ios:NavigationBar:-t:own%20tree%20out%20of%20its%20tabs` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.0 s | start 11.9 / med 11.8 / max 11.9 |
 | `harness:ios:NavigationBar:-t:Picker%20popup%7Cwrapper%20of%20iOS%2026` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 11.0 s | start 8.2 / med 8.7 / max 9.2 |
 | `harness:ios:NavigationBar:-t:presents%20a%20DatePicker%20popover` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.3 s | start 17.5 / med 17.8 / max 18.1 |
+| `harness:ios:NavigationBar:-t:presents%20an%20open%20bar%20menu` | stale | 1 failed of 9 tests / 1 suites | 416ecb5cc5a1 (not this tree) | 12.3 s | start 6.9 / med 6.7 / max 6.9 |
 | `harness:ios:NavigationBar:-t:tab%20controller%7Ctaken%20away%20and%20put%20back` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 11.3 s | start 9.2 / med 8.7 / max 9.2 |
 | `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.1 s | start 11.7 / med 12.0 / max 12.3 |
 | `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7Cdraws%20a%20Menu%7CPicker%20popup%7Ctab%20controller%7Clands%20a%20pop%20back` | stale | 0 tests / 1 suites | 4cf348f787fb (not this tree) | 10.4 s | start 6.4 / med 6.3 / max 6.4 |
@@ -73,8 +75,9 @@ nothing into the bar.
 | `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7CPicker%20popup` | stale | 0 tests / 1 suites | 4cf348f787fb (not this tree) | 10.0 s | start 6.9 / med 7.6 / max 8.4 |
 | `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7Ctab%20controller` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 10.9 s | start 6.3 / med 6.3 / max 6.3 |
 | `harness:ios:NavigationBar:-t:wrapper%20of%20iOS%2026` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.2 s | start 17.5 / med 16.6 / max 17.5 |
+| `harness:ios:NavigationBar:HostPopups` | **FAIL** | 4 failed of 13 tests / 2 suites | `03654d6339ca` (harness:ios digest) | 33.8 s | start 4.5 / med 7.5 / max 9.0 |
 
-`need --for review`: need: review is satisfied on this code tree.
+`need --for review`: need: 1 gate(s) missing for review: harness:ios.
 
 ## Red proofs
 
@@ -141,3 +144,23 @@ Red proofs, `harness:ios -- NavigationBar` on `a0dd2263`'s host file:
 - whole file -> the suite green on `a0dd2263` dies in `releaseBar`, whose new pop-to-root pops the
   contained control off the stack: `Attempt to unmount a view which is mounted inside a different
   view`.
+
+## Fix round 2
+
+M1: the host's controller is a `UIHostingController` subclass whose `present`, when it has no parent
+and presents nothing itself, forwards to `containingViewController` — what a `DatePicker` popover
+already presents from. A contained control, every body control among them, still takes `super`.
+`NitroUiBarProbe.menuPresenter()` opens a bar item's menu, reads the process's
+`presentedViewController` edges while it is up, and closes it. The test asserts no presenter is a
+hosting controller, the rows are the trigger's, it closed and reopened, `onSelect` fired, the item
+is still in its bar. iOS 27's `detached view controller` assert is gone. N2 and M2 corrected; N1's
+tab and split variant not built.
+
+Red proof, `harness:ios -- NavigationBar -t "presents an open bar menu"`, `4d0c0a1c`'s host file: red
+on `hostingPresenters=_TtGC7SwiftUI19UIHostingController…MenuContent__` beside `open=1` and the two
+rows; green after, with `harness:ios -- NavigationBar` at 9/9.
+
+`harness:ios` is left RED. A menu dismissed on the turn it was opened — what `nuiTestMenuProbe` does —
+is now left *presented*, three of them on the app root, and `HostPopups`' presses reach no JS behind
+them: deterministic in sequence, green each file alone. Dismissing them faults UIKit's AnimationKit: the
+forwarding covers `present`, not the matching dismissal. That is the open question.
