@@ -484,24 +484,56 @@ final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
   }
 
   /// The view controller this host is contained in, or `nil` without `needsContainment`. Read it at
-  /// present time: containment follows the view in and out of a window.
+  /// present time: containment follows the view in and out of a window. Without containment,
+  /// presentation still needs a controller, and any one in this window answers it.
   var containingViewController: UIViewController? {
-    containerViewController
+    if let containerViewController {
+      return containerViewController
+    }
+    return needsContainment ? findPresentingViewController() : nil
   }
 
-  /// Walk the responder chain for the nearest usable view controller. Navigation and tab
-  /// controllers are skipped because they cannot host a presentation cleanly.
+  /// The controller UIKit attributes this view to: the nearest in the responder chain whose view
+  /// holds it. Naming another one as the parent is a contradiction UIKit raises on `addChild` -
+  /// which is what a navigation-bar item walks into, because the bar's view belongs to the
+  /// navigation controller while the next controller above it is the app's root controller.
   private func findContainerViewController() -> UIViewController? {
     var responder: UIResponder? = next
     while let current = responder {
-      if let controller = current as? UIViewController {
-        if !(controller is UINavigationController) && !(controller is UITabBarController) {
-          return controller
-        }
+      if let controller = current as? UIViewController, holds(self, in: controller) {
+        return controller
       }
       responder = current.next
     }
     return nil
+  }
+
+  /// The nearest controller to present from, for a control nothing owns - content laid straight
+  /// into a window, say. Navigation and tab controllers are skipped: they present what they hold,
+  /// not this control. Presenting asks a controller to act and cannot contradict the view tree the
+  /// way `addChild` can.
+  private func findPresentingViewController() -> UIViewController? {
+    var responder: UIResponder? = next
+    while let current = responder {
+      if let controller = current as? UIViewController,
+        !(controller is UINavigationController),
+        !(controller is UITabBarController),
+        controller.viewIfLoaded?.window != nil
+      {
+        return controller
+      }
+      responder = current.next
+    }
+    return nil
+  }
+
+  /// Whether UIKit attributes `view` to `controller`: the controller's view holds it, in the window
+  /// `view` is in. A controller in another window - a modal's, an alert's - cannot hold it.
+  private func holds(_ view: UIView, in controller: UIViewController) -> Bool {
+    guard let owned = controller.viewIfLoaded, owned.window === view.window else {
+      return false
+    }
+    return view.isDescendant(of: owned)
   }
 }
 
