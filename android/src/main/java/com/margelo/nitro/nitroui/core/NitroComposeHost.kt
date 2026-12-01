@@ -105,10 +105,9 @@ abstract class NitroComposeHost<M : NitroUiModel>(
 
   private var strategyArmed = false
 
-  // A composition belongs to the `LifecycleOwner` the view tree offered when it was created:
-  // Compose runs it on a recomposer that cancels when that owner is destroyed, and
-  // `AbstractComposeView` then keeps the disposed composition, so no later attach composes
-  // anything. A react-native-screens screen loses exactly this owner when it is covered.
+  // A composition observes the `LifecycleOwner` the view tree offered when it was created and
+  // disposes itself when that owner is destroyed; `AbstractComposeView` then keeps the disposed
+  // composition, so no later attach composes anything. A react-native-screens screen loses exactly this owner when it is covered.
   private var compositionOwner: LifecycleOwner? = null
   private var compositionOwnerDestroyed = false
 

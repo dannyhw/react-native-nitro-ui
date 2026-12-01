@@ -19,9 +19,9 @@ import { Button, Host, nitroUiCore } from 'react-native-nitro-ui';
  * A control on a screen that a native stack covers and then uncovers.
  *
  * react-native-screens removes the covered screen's fragment, and the fragment's view
- * `LifecycleOwner` goes to DESTROYED with it. That owner is the one the hosted control resolves,
- * and the recomposer that runs its composition belongs to it, so the composition dies while the
- * control is detached; the same view instances come back under a new owner. What `main` does then
+ * `LifecycleOwner` goes to DESTROYED with it. That owner is the one the hosted control's
+ * composition observes, and the composition disposes itself on its destruction while the control
+ * is detached; the same view instances come back under a new owner. What `main` does then
  * is draw nothing, take no touches and answer no accessibility, because the view still holds the
  * composition that died. `NitroUiProbe.popToNewFragment` repeats the sequence with real Android
  * classes.

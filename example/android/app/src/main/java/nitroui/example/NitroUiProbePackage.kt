@@ -574,9 +574,10 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
   /**
    * Moves the hosted control tagged [testTag] under a `LifecycleOwner` of its own, the way
    * react-native-screens puts a screen's views under a fragment's. The container that carries the
-   * owner is a direct child of `android.R.id.content`, which is the view Compose takes the
-   * lifecycle from when it picks the recomposer for the compositions under it: destroying this
-   * owner therefore kills them, as it does for a covered screen. Answers
+   * owner is a direct child of `android.R.id.content`. Destroying the owner disposes the
+   * compositions that observe it, as it does for a covered screen; because the container is a
+   * direct child of the content view it also cancels their recomposer, which an app's screens do
+   * not do, and which the test does not rely on. Answers
    * `"<host class>|<composition state>"`.
    */
   @ReactMethod

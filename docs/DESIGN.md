@@ -90,8 +90,8 @@ or a composition is the most expensive thing an update could do.
   measure until it has a window and a frame. The composition strategy is
   `DisposeOnLifecycleDestroyed`: the default disposes on detach, and React Native detaches
   mounted views during screen transitions and clipping. That strategy is not the whole lifetime:
-  Compose runs a composition on a recomposer that cancels when the view-tree `LifecycleOwner` it
-  was created under is destroyed, and `AbstractComposeView` keeps the composition it took, so a
+  a composition observes the view-tree `LifecycleOwner` it was created under and disposes itself
+  when that owner is destroyed, while `AbstractComposeView` keeps the disposed composition, so a
   host re-attached under a live owner after that draws nothing. The host watches the owner it
   composed under and drops a composition whose owner died, which lets the next attach compose
   the control's current props from scratch.
