@@ -1,6 +1,6 @@
 # FIX41 — a Menu (and every contained control) works in a navigation bar on iOS
 
-**Branch:** `task/FIX41-header-menu-crash` (from `main` at `97caaf3`) · **Round:** 1 of up to 3 ·
+**Branch:** `task/FIX41-header-menu-crash` (from `main` at `8e3efcc`) · **Round:** 3 of 3 ·
 **Lease:** `FIX41-z480f` (`nitro-ui B`, iOS 27.0 / Metro 8293 and 9293)
 
 ## Summary
@@ -100,10 +100,10 @@ nothing into the bar.
 ## Files changed
 
 - `ios/core/NitroSwiftUIHost.swift` — containment asks which controller owns the view; the
-  presentation fallback when none does, and the hosting controller's forwarding to it.
+  presentation fallback when none does.
 - `example/ios/NitroUiExample/NitroUiBarProbe.m` — the bar probe: real `UINavigationController`, four
-  ways in, what containment the control has once it is there, and who presents a popup it opens.
-- `example/__tests__/NavigationBar.ios.harness.tsx` — the nine tests.
+  ways in, what containment the control has once it is there, and the popups it opens.
+- `example/__tests__/NavigationBar.ios.harness.tsx` — the eight tests.
 - `example/ios/NitroUiExample.xcodeproj/project.pbxproj` — builds the probe into the example
   target.
 
@@ -175,21 +175,19 @@ pop cleanly. The log is tracked as its own issue.
 
 ## Fix round 3
 
-Rebased on `main` at `8e3efcc`; the host file is untouched and no assertion was lost. Two full
-`harness:ios` runs, green, file in them: 638 tests / 33 suites + isolated 6, 14 m 59 s and 15 m 46 s,
-`NavigationBar` first in both. No change is justified, and nothing reproduces: what the file leaves is
-clean - `afterEach` releases the bar, the iOS 26 wrapper, the stashed control and the probe's
-controller - and the suite costs 2.8-3.5 s, an isolated suite's warm cost, so standing first in
-`files` only asks it to install the app.
+Rebased on `main` at `8e3efcc`; host untouched, no assertion lost. Two full `harness:ios` runs green
+here with the file in them - 638 tests / 33 suites, 14 m 59 s and 15 m 46 s, `NavigationBar` first
+in one (3.5 s) and 28th of 33 in the other, `HostPopups` green beside it. `releaseBar` leaves one
+window with one root: pop to root, clear the bar item, the box back in React's tree, the probe's
+controller detached.
 
-CI 46583826361 is not this file. The app stops answering at 06:15:24, mid `FORM TRACE` in the Form
-suite; `app heartbeat timed out` at 06:15:46 kills `Picker`; the run totals 588 tests against the
-suite's 638, so the app went during `DatePicker`. `NavigationBar` fails once, in the run's last
-seconds, with "the app bridge disconnected" and not one of its 8 tests run - it is the file owed a
-turn when the app died, not the one that killed it. That is the late-arrival CI family in
-`docs/tasks/FOLLOWUPS.md`: heartbeat losses with no crash log, a Form scroll that never registered.
+Each earlier sighting is another thing. Locally: a red where this file ran first and passed, the
+bridge going eight files later in `Button` under a moved tree; a red where it was never reached, the
+app going in `BottomSheet`, the second file; and round two's, red only in the next file,
+`HostPopups` - the reverted `present` forwarding, which the Summary still describes.
 
+CI 46583826361, byte-identical host, probe and test: bridge lost in `Picker`, 26 files green after,
+`NavigationBar` 31st of 33 and silent; `Picker`'s 42 tests and its 8 are the 50 short of 638, and
+that job's crash-report upload found no files - #145's exception reports.
 
-Round three adds no code, so there is no mutation to show: the two green full `harness:ios` runs in
-the table are the proof this round asked for, and the round's real finding is the evidence above
-against its premise.
+Nothing to fix, so no mutation is owed: the two green runs are the proof.
