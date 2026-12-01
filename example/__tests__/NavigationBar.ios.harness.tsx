@@ -21,12 +21,14 @@ import { DatePicker, Menu, Picker } from 'react-native-nitro-ui';
  * Every answer says which controller UIKit holds the control's view by (`owner`), which controller
  * the library made a parent of (`container`), and what the probe's own controller holds: a
  * navigation controller's stack and top. Its children *are* its screens, so a control contained in
- * one becomes a screen an app never asked for, and the back button lands on the control.
+ * one becomes a screen an app never asked for, and a pop from a pushed screen lands on the control.
  */
 type BarProbeModule = {
   adoptIntoBar(via: number): Promise<string>;
   barGeometry(): Promise<string>;
+  popScreen(): Promise<string>;
   popupRows(): Promise<string>;
+  pushScreen(): Promise<string>;
   releaseBar(): Promise<string>;
 };
 const barProbe = TurboModuleRegistry.getEnforcing(
@@ -247,6 +249,17 @@ describe('a control in a navigation bar', () => {
     expect(await waitDrawnMenu('menu-slot-handle')).toContain(
       'Recently edited'
     );
+  });
+
+  it('lands a pop back on the screen a bar item sits in', async () => {
+    renderMenu('menu-slot');
+    await handle<MenuHandle>('menu-slot-handle');
+
+    expect(await barProbe.adoptIntoBar(0)).toContain('inBar=1');
+    // A screen pushed onto that stack and popped again is the back button's own step, with a bar
+    // item mounted in it: where the pop comes to rest is what an app cannot recover from.
+    expect(await barProbe.pushScreen()).toContain('top=NitroUiProbeDetail');
+    expectScreenOnTop(await barProbe.popScreen());
   });
 
   it('survives a bar item that is taken away and put back', async () => {

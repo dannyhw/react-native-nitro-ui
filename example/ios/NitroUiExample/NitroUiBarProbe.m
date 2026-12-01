@@ -1,6 +1,8 @@
 // Test-only: moves a mounted nitro-ui control into a real navigation bar's view tree, the way
 // react-native-screens puts a header item there, so a harness test can mount a control in a bar.
-// The example app has no navigation library, and this one is not added to it.
+// The example app has no navigation library, and this one is not added to it. Its stack is pushed
+// and popped here too: a navigation controller's children *are* its screens, so what a control
+// contained in one breaks is where the back button comes to rest.
 
 #import <React/RCTBridgeModule.h>
 #import <UIKit/UIKit.h>
@@ -22,6 +24,13 @@ enum {
 @implementation NitroUiProbeScreen
 @end
 
+/** A screen the probe pushes onto its own stack, so a test can watch a pop come back to rest. */
+@interface NitroUiProbeDetail : UIViewController
+@end
+
+@implementation NitroUiProbeDetail
+@end
+
 /** The controller the probe built, kept alive between calls: UIKit holds bar items weakly. */
 @interface NitroUiBarProbeBar : NSObject
 @property(nonatomic, strong) UINavigationController *controller;
@@ -41,7 +50,8 @@ enum {
 static NitroUiBarProbeBar *_bar = nil;
 
 /// A view that is never in a window: it holds a stashed control, so a control can leave the window
-/// and come back inside the bar, which is when a bar item's containment is set up.
+/// and come back inside the bar, which is where containment is set up. Moved between two places in
+/// the same window, a control is never asked again.
 static UIView *_orphan = nil;
 
 /// Puts a box back in the view React mounted it in, where React must find it to unmount it. A bar
@@ -437,6 +447,36 @@ RCT_EXPORT_METHOD(popupRows:(RCTPromiseResolveBlock)resolve
   });
 }
 
+/** Pushes a plain screen onto the probe's stack, the way an app's own navigation does. */
+RCT_EXPORT_METHOD(pushScreen:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+  NitroUiOnMain(^{
+    UINavigationController *controller = NitroUiProbeNavigation();
+    if (controller == nil) {
+      reject(@"no_bar", @"the probe holds no navigation bar", nil);
+      return;
+    }
+    NitroUiProbeDetail *detail = [[NitroUiProbeDetail alloc] init];
+    detail.title = @"Detail";
+    [controller pushViewController:detail animated:NO];
+    resolve(NitroUiDescribe(_bar.slot));
+  });
+}
+
+/** Pops it again, which is the back button's own step. */
+RCT_EXPORT_METHOD(popScreen:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+  NitroUiOnMain(^{
+    UINavigationController *controller = NitroUiProbeNavigation();
+    if (controller == nil) {
+      reject(@"no_bar", @"the probe holds no navigation bar", nil);
+      return;
+    }
+    [controller popViewControllerAnimated:NO];
+    resolve(NitroUiDescribe(_bar.slot));
+  });
+}
+
 /** The control's box in the window, and whether it lies inside its bar's box. */
 RCT_EXPORT_METHOD(barGeometry:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
@@ -466,6 +506,8 @@ RCT_EXPORT_METHOD(releaseBar:(RCTPromiseResolveBlock)resolve
     }
     UIView *slot = _bar.slot;
     UINavigationController *controller = _bar.controller;
+    // A screen pushed on top leaves the bar item, and the box inside it, off the window.
+    [controller popToRootViewControllerAnimated:NO];
     // Out of the bar first - the box *is* the item's view for an item built from it - and only then
     // back into the tree React mounted it in.
     [_bar.item setRightBarButtonItem:nil animated:NO];
