@@ -164,3 +164,11 @@ rows; green after, with `harness:ios -- NavigationBar` at 9/9.
 is now left *presented*, three of them on the app root, and `HostPopups`' presses reach no JS behind
 them: deterministic in sequence, green each file alone. Dismissing them faults UIKit's AnimationKit: the
 forwarding covers `present`, not the matching dismissal. That is the open question.
+
+## Scope cut after fix round 2
+
+The round-two forwarding of `present` is reverted (671a4ec0, 15ac73da, ca91a6e6): it removed the
+iOS 27 "presenting from a detached view controller" log, but a menu opened and dismissed in one
+main-thread turn stayed presented and blocked later presses (`harness:ios` red in `HostPopups`).
+The code tree is back to round one's (4d0c0a1c), which a real app showed to mount, open, select and
+pop cleanly. The log is tracked as its own issue.
