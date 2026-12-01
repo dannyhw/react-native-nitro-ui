@@ -12,6 +12,7 @@
     "build:ios": "expo prebuild --clean --platform ios --no-install && cd ios && xcodebuild -workspace Notes.xcworkspace -scheme Notes -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build"
   },
   "dependencies": {
+    "@expo/material-symbols": "0.1.1",
     "expo": "58.0.17",
     "expo-constants": "58.0.13",
     "expo-dev-client": "58.0.14",

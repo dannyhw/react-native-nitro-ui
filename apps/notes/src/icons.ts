@@ -1,34 +1,53 @@
 import type { AndroidIconProp } from 'react-native-nitro-ui';
 
 /**
- * One glyph name, both platforms' artwork: an SF Symbol on iOS and this app's own
- * vector drawable on Android. Each control takes only the one its platform draws.
+ * One glyph name, both platforms' artwork: an SF Symbol on iOS and the Material
+ * Symbols drawable on Android, the two platform icon sets. Each control takes
+ * only the one its platform draws.
  */
 export const icons = {
-  add: { ios: 'plus', android: require('../assets/icons/add.xml') },
-  folder: { ios: 'folder', android: require('../assets/icons/folder.xml') },
+  add: { ios: 'plus', android: require('@expo/material-symbols/add.xml') },
+  folder: {
+    ios: 'folder',
+    android: require('@expo/material-symbols/folder.xml'),
+  },
   compose: {
     ios: 'square.and.pencil',
-    android: require('../assets/icons/compose.xml'),
+    android: require('@expo/material-symbols/edit.xml'),
   },
-  pin: { ios: 'pin', android: require('../assets/icons/pin.xml') },
-  unpin: { ios: 'pin.slash', android: require('../assets/icons/pin.xml') },
+  pin: { ios: 'pin', android: require('@expo/material-symbols/keep.xml') },
+  unpin: {
+    ios: 'pin.slash',
+    android: require('@expo/material-symbols/keep_off.xml'),
+  },
   move: {
     ios: 'arrow.right.to.line',
-    android: require('../assets/icons/move.xml'),
+    android: require('@expo/material-symbols/drive_file_move.xml'),
   },
-  trash: { ios: 'trash', android: require('../assets/icons/trash.xml') },
+  trash: {
+    ios: 'trash',
+    android: require('@expo/material-symbols/delete.xml'),
+  },
   share: {
     ios: 'square.and.arrow.up',
-    android: require('../assets/icons/share.xml'),
+    android: require('@expo/material-symbols/share.xml'),
   },
-  more: { ios: 'ellipsis', android: require('../assets/icons/more.xml') },
+  more: {
+    ios: 'ellipsis',
+    android: require('@expo/material-symbols/more_vert.xml'),
+  },
   sort: {
     ios: 'line.3.horizontal.decrease',
-    android: require('../assets/icons/sort.xml'),
+    android: require('@expo/material-symbols/sort.xml'),
   },
-  flask: { ios: 'testtube.2', android: require('../assets/icons/flask.xml') },
-  rename: { ios: 'pencil', android: require('../assets/icons/compose.xml') },
+  flask: {
+    ios: 'testtube.2',
+    android: require('@expo/material-symbols/science.xml'),
+  },
+  rename: {
+    ios: 'pencil',
+    android: require('@expo/material-symbols/edit_note.xml'),
+  },
 } as const satisfies Record<string, { ios: string; android: AndroidIconProp }>;
 
 export type IconName = keyof typeof icons;
