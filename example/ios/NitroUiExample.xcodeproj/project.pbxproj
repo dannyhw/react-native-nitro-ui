@@ -15,6 +15,7 @@
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A11CF00000000000000000F1 /* A11yFrameStability.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CF00000000000000000F0 /* A11yFrameStability.swift */; };
+		BA2E000000000000000000F1 /* NitroUiBarProbe.m in Sources */ = {isa = PBXBuildFile; fileRef = BA2E000000000000000000F0 /* NitroUiBarProbe.m */; };
 		C3BEE595C2DB289FD1374B0D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		DC059275BA640FCAF6BA9E70 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 862EA38750FC85F10CC19780 /* Foundation.framework */; };
 /* End PBXBuildFile section */
@@ -44,6 +45,7 @@
 		862EA38750FC85F10CC19780 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		99990586B7273888D1E27672 /* NitroUiExampleUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NitroUiExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A11CF00000000000000000F0 /* A11yFrameStability.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = A11yFrameStability.swift; path = A11yFrameStability.swift; sourceTree = "<group>"; };
+		BA2E000000000000000000F0 /* NitroUiBarProbe.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = NitroUiBarProbe.m; path = NitroUiExample/NitroUiBarProbe.m; sourceTree = "<group>"; };
 		C54FBBD80A535C1716DDA821 /* RealInputTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RealInputTests.swift; path = RealInputTests.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -74,6 +76,7 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
 				761780EE2CA45674006654EF /* SceneDelegate.swift */,
+				BA2E000000000000000000F0 /* NitroUiBarProbe.m */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
@@ -326,6 +329,7 @@
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */,
+				BA2E000000000000000000F1 /* NitroUiBarProbe.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

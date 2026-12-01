@@ -8,18 +8,16 @@ the task merges. Open follow-ups are in `FOLLOWUPS.md`.
 
 Name · ID · branch · pull request · next action.
 
-- Navigation-bar containment (iOS) · FIX41 · `task/FIX41-header-menu-crash` @ b6f1b203 · #150 ·
-  parked after two fix rounds: `NavigationBar.ios.harness.tsx` crashes the app in full
-  `harness:ios` runs (merge run and CI, 2026-12-01) and passes alone; needs the owner's call on a
-  further round.
 - Notes example app · EX1 · `task/EX1-notes-example` @ 877aa3b3 · no PR yet · rebase on main
-  after the navigation-bar fix lands, then walk both platforms.
+  for the navigation-bar fix, then walk both platforms.
 
 ## Recently merged
 
 Newest first: what changed for people using the library, then the task and its pull request. A
 pull request number is left out where the records do not carry one.
 
+- 12-01 iOS: a `Menu`, `Picker`, `DatePicker` or `ButtonGroup` in a navigation-bar header item
+  mounts, draws and opens there; it crashed the app on entering the bar (FIX41, #150, #145).
 - 12-01 Android `IconButton`: a `standard` or `outlined` button draws its glyph and ring in the
   scheme's icon-button colour, so it is visible in dark mode; it drew them black (FIX43, #154).
 - 12-01 Nothing user-visible: the iOS ListItem and Form held-press highlight check reads its frames

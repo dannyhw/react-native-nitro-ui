@@ -6,6 +6,15 @@ One line per test that went red and then green on the same tree: test name, date
 run time of the failed run, times seen. Copied from task reports at merge. The rules are in
 `.claude/skills/flake/SKILL.md`.
 
+- `testRealInputPicker` (iOS), cycle 2's unmount armed before the menu opened did not land while
+  the menu was up ("picker unmounted" read as ""), 2026-12-01, `real-input:ios` on a merge run
+  started 23:56 UTC, green on `--rerun-failed`, seen once. Picker containment changed in the same
+  merge, so a second sighting is a bug, not a flake.
+- `testRealInputSearchField` (iOS), the email field never took keyboard focus after three real
+  taps, 2026-12-01, `real-input:ios` on a merge run started 23:56 UTC, green on `--rerun-failed`,
+  seen once.
+- `check` on a merge run, one tooling test red under load (median 60) and green on the next run,
+  2026-12-01 23:49 UTC, the failing test unnamed because the gate kept no log, seen once.
 - App crash in the worklets runtime (SIGSEGV) during the BottomSheet and Popover suites,
   2026-11-15, `harness:ios` on a merge run; again 2026-11-18 as `worklets::cleanupRuntimeAware`
   at teardown after `Popover.harness.tsx` on a task branch, green on `--rerun-failed`. Seen twice.
