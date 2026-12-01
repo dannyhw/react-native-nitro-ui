@@ -8,7 +8,7 @@ import {
   type TextFieldHandle,
 } from 'react-native-nitro-ui';
 
-import { styles } from './theme';
+import { styles, useColors } from './theme';
 
 // Neither field has an `autoFocus`, so a sheet asks for focus itself once the
 // sheet is up; without this the first tap lands on the sheet, not the keyboard.
@@ -39,6 +39,7 @@ export function FolderSheet({
   onDismiss,
   onSubmit,
 }: FolderSheetProps) {
+  const colors = useColors();
   const [name, setName] = useState(initialName);
   const [field, setField] = useState<TextFieldHandle | null>(null);
   useFocusWhenPresented(field, isPresented);
@@ -66,7 +67,7 @@ export function FolderSheet({
       detents={['fit']}
     >
       <View style={styles.sheetBody}>
-        <Text style={styles.sheetTitle}>
+        <Text style={[styles.sheetTitle, { color: colors.text }]}>
           {mode === 'create' ? 'New folder' : 'Rename folder'}
         </Text>
         <View style={styles.sheetField}>
@@ -113,6 +114,7 @@ export function MoveSheet({
   onDismiss,
   onPick,
 }: MoveSheetProps) {
+  const colors = useColors();
   const rows = useMemo(
     () =>
       folders.map((folder) => {
@@ -145,7 +147,7 @@ export function MoveSheet({
       detents={['fit', 'large']}
     >
       <View style={styles.sheetBody}>
-        <Text style={styles.sheetTitle}>{title}</Text>
+        <Text style={[styles.sheetTitle, { color: colors.text }]}>{title}</Text>
         {rows}
       </View>
     </BottomSheet>
