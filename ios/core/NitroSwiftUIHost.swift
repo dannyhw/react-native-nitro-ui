@@ -466,26 +466,36 @@ final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
     guard needsContainment, containerViewController == nil else {
       return
     }
-    guard let parent = findContainerViewController() else {
+    guard let owner = findContainerViewController() else {
       return
     }
-    parent.addChild(hostingController)
-    hostingController.didMove(toParent: parent)
-    containerViewController = parent
+    // A control whose view lives inside a container controller's own tree - a bar item, a tab bar's
+    // accessory - gets no parent: adopting it there would show up as content of its own.
+    guard !ownsContentThroughChildren(owner) else {
+      return
+    }
+    owner.addChild(hostingController)
+    hostingController.didMove(toParent: owner)
+    containerViewController = owner
   }
 
   private func detachFromContainer() {
     guard let parent = containerViewController else {
       return
     }
-    hostingController.willMove(toParent: nil)
-    hostingController.removeFromParent()
+    // A container can drop the child on its own - a navigation stack re-sync does - so the child
+    // relationship, not this record, says whether there is anything left to take back.
+    if hostingController.parent === parent {
+      hostingController.willMove(toParent: nil)
+      hostingController.removeFromParent()
+    }
     containerViewController = nil
   }
 
   /// The view controller this host is contained in, or `nil` without `needsContainment`. Read it at
-  /// present time: containment follows the view in and out of a window. Without containment,
-  /// presentation still needs a controller, and any one in this window answers it.
+  /// present time: containment follows the view in and out of a window. A control with no parent -
+  /// one in a bar's own view tree - still needs a controller to present from, and any one in this
+  /// window answers it.
   var containingViewController: UIViewController? {
     if let containerViewController {
       return containerViewController
@@ -493,10 +503,19 @@ final class NitroSwiftUIHost<Content: NitroUIContent>: UIView {
     return needsContainment ? findPresentingViewController() : nil
   }
 
+  /// Whether a controller holds its content through its children, so that naming it a parent shows
+  /// the control up as content of its own: a navigation controller's children are its stack, a tab
+  /// controller's are its tabs, a split controller's are its columns.
+  private func ownsContentThroughChildren(_ controller: UIViewController) -> Bool {
+    return controller is UINavigationController || controller is UITabBarController
+      || controller is UISplitViewController
+  }
+
   /// The controller UIKit attributes this view to: the nearest in the responder chain whose view
-  /// holds it. Naming another one as the parent is a contradiction UIKit raises on `addChild` -
-  /// which is what a navigation-bar item walks into, because the bar's view belongs to the
-  /// navigation controller while the next controller above it is the app's root controller.
+  /// holds it. `addChild` is accepted under that controller and no other - a bar item belongs to the
+  /// navigation controller that owns the bar, and naming the app's root controller above it is the
+  /// contradiction UIKit raises for. Being the nearest owner is not the same as being a parent worth
+  /// taking: see `ownsContentThroughChildren`.
   private func findContainerViewController() -> UIViewController? {
     var responder: UIResponder? = next
     while let current = responder {
