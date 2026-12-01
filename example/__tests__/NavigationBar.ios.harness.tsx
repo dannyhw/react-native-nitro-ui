@@ -205,6 +205,8 @@ describe('a control in a navigation bar', () => {
     expect(back).toContain('containerHolds=1');
 
     expect(await barProbe.adoptIntoBar(0)).toContain('inBar=1');
-    expect(await waitDrawnMenu('menu-slot-handle')).toContain('Recently edited');
+    expect(await waitDrawnMenu('menu-slot-handle')).toContain(
+      'Recently edited'
+    );
   });
 });
