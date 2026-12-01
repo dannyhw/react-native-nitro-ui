@@ -39,8 +39,7 @@ as both platforms.
 
 ## Gates
 
-The generated table is the one in fix round 1 below: `check` is green on this tree and neither
-harness gate has ever run here. What round one actually did, written straight:
+The generated table is the one in fix round 1 below. What round one did, written straight:
 
 `check` reached `test:tooling` with every earlier step green — 272 tests over 28 suites,
 `test:native` included — and went red there on
@@ -96,33 +95,28 @@ stray `/tmp/x` is gone.
   this pull request.
 ## Fix round 1
 
-One commit per finding.
-
-- **M2** the twelve hand-drawn Android paths are deleted for official Material Symbols files
-  (`@expo/material-symbols`), and unpin gets `keep_off`. A Metro export of the app bundles 14
-  upstream vector drawables, so the paths resolve.
-- **M1, M3** the workspace names `apps/notes` and Changesets ignores it — the red
-  `changesets.test.js` — and gesture-handler is 3.4.0, so the nested `example/` copy is out of
-  `bun.lock`.
-- **M5, M6** no theme-attribute string is left in the app: UIKit semantics on iOS, Material 3
-  baseline hexes on Android, picked by appearance; dark starts from `DarkTheme`.
+- **M2** Android now draws official Material Symbols (`@expo/material-symbols`); unpin gets
+  `keep_off`; iOS keeps SF Symbols.
+- **M1, M3** the workspace names `apps/notes`, which Changesets now ignores — the red
+  `changesets.test.js` — and gesture-handler is back to 3.4.0, so no nested copy is left.
+- **M5, M6** no theme-attribute string survives, dark starts from `DarkTheme`, and round one's
+  not-done list is superseded. Night mode exposed the sheets' own titles carrying no colour — fixed —
+  and a library bug: an app-bar control keeps the light palette, recorded.
 - **M7, N3–N6** one caret request per compose screen; a compose note closed empty is deleted; a
-  folder delete is one transaction; the editor pops before it deletes; header buttons outside render.
-- **M4, N1, N2, N7, M8** citations re-pointed, the deferral result moved into finding 1, the
-  spinner role written up as deliberate, the four filed findings link their issues, and the README
-  narrowed to what each platform shows today.
+  folder delete is one transaction; the editor pops before it deletes; header buttons build outside
+  render.
+- **M4, N1, N2, N7, M8** citations re-pointed, the deferral result moved into finding 1, the spinner
+  role recorded as deliberate, four findings link their issues, and the README claims only what a
+  device showed — Android needs a restart after any return, iOS dies opening a folder.
 
-Gates on this tree:
+Both appearances walked on `emulator-5574` and `nitro-ui A`; screenshots under `/tmp/ex1-shots/`.
+`harness:ios` was red until the simulator was set back from dark — the harness reads the default appearance.
+Gates:
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `25c9e7bddef5` | 54.8 s | start 13.7 / med 13.7 / max 17.8 |
-| `harness:ios` | missing | — | — | — | — |
-| `harness:android` | missing | — | — | — | — |
+| `check` | **PASS** | 2307 tests / 107 suites | `8b1e84209d25` | 1 m 16 s | start 41.8 / med 62.8 / max 86.6 |
+| `harness:ios` | **PASS** (completed: 1 of 32 units re-run, attempt 2) | 15 tests / 1 suites | `8b1e84209d25` (harness:ios digest) | 25.2 s + full run 16 m 52 s | start 5.1 / med 6.2 / max 15.2 |
+| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `8b1e84209d25` (harness:android digest) | 19 m 02 s | start 8.9 / med 8.3 / max 29.3 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |
-
-`need --for review` asks only for the two harness gates. Both need a device: the machine keeps two
-live leases, FIX41 and FIX42 hold them, and EX1 queued at 00:58 and has taken nothing it does not
-own — so those gates and the light/dark device walk are still owed. Review rounds on `8e876b4e` and
-`8ed8c93d` left inline comments this clone cannot read: there is no PR for this branch here.
