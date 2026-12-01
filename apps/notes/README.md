@@ -34,6 +34,10 @@ Data is SQLite (`expo-sqlite`), seeded on first launch with three folders and a
 handful of notes so the list, the counts and the search have something to show.
 Nothing leaves the device: there is no account and no backend.
 
+What each platform can show today, and the two library bugs that limit it, is
+recorded in the [Examples](../../README.md#examples) section of the library
+README.
+
 Platform conventions are the point, so they are not smoothed over: iOS gets large
 titles and the system's lifted-preview context menu, Android gets Material 3 with
 its own sheet, menu and dialog.

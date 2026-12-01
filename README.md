@@ -1426,8 +1426,20 @@ const styles = StyleSheet.create({
 `apps/notes` is a real notes app built with this library: folders with counts, a
 notes list with pinned rows, live search, a sort menu, a long-press menu on each
 row, a multi-line editor that saves as you type, and a move-to-folder sheet.
-Every control in it is the library's, so it is the shortest way to see the whole
-set doing ordinary work on both platforms, in light and dark appearance.
+Every control in it is the library's, so it is the shortest way to see the library
+doing ordinary work, in light and dark appearance.
+
+Two library bugs limit what it can show today:
+
+- On Android the whole flow works: folders, notes, search, pin, move, delete. A
+  screen you return to can lose its controls — the text stays and the rows, the
+  search field and the buttons go blank
+  ([#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)).
+- On iOS it stops at the Folders screen: opening a folder puts a menu in that
+  screen's title bar, and a menu there closes the app
+  ([#145](https://github.com/dannyhw/react-native-nitro-ui/issues/145)). The
+  Folders screen itself shows the list rows, the long-press menu, the sheet and
+  the delete confirmation.
 
 It lives in this repository and resolves the library from `src/`, so running it
 runs whatever is checked out. It needs a development build, as any app using the
