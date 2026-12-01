@@ -104,7 +104,9 @@ export function startHeldFrames({ udid, log = () => {} }) {
     for (const name of fs.readdirSync(dir)) {
       if (!name.startsWith('frame-') || name.endsWith('.part')) continue;
       const frame = path.join(dir, name);
-      if ((fs.statSync(frame, { throwIfNoEntry: false })?.mtimeMs ?? 0) < cutoff) {
+      if (
+        (fs.statSync(frame, { throwIfNoEntry: false })?.mtimeMs ?? 0) < cutoff
+      ) {
         fs.rmSync(frame, { force: true });
       }
     }
@@ -141,7 +143,9 @@ export function startHeldFrames({ udid, log = () => {} }) {
     stop: () => {
       stopped = true;
       capture?.kill();
-      void done.then(() => fs.rmSync(dir, { recursive: true, force: true }));
+      done
+        .catch(() => {})
+        .then(() => fs.rmSync(dir, { recursive: true, force: true }));
     },
   };
 }
