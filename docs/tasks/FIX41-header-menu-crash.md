@@ -57,3 +57,25 @@ Objective-C exception in `NitroSwiftUIHost.attachToContainerIfNeeded()` called f
   `findContainerViewController()` (skips `UINavigationController`/`UITabBarController`, so from a
   bar item it walks past the navigation controller to whatever is above it).
 - `docs/DESIGN.md` on iOS hosting and containment.
+
+## Round three (extra round, approved by the owner)
+
+Only the test is in scope. The host change (`ios/core/NitroSwiftUIHost.swift` as on this branch) is
+what a real app showed to mount, open, select and pop cleanly; change it only if the evidence below
+names it as the cause.
+
+1. Rebase this branch on `main` first (main gained the Android reattach fix, the IconButton colour
+   fix and the iOS held-frame recorder since).
+2. `example/__tests__/NavigationBar.ios.harness.tsx` passes alone but the example app crashes during
+   it, or after it, in a full `harness:ios` run (seen locally and on CI run 46583826361). Find why
+   from the evidence: the crash report (`~/Library/Logs/DiagnosticReports`, the simulator's
+   reports), the harness log, which test was running. Likely candidates, unverified: state the bar
+   probe leaves behind (a pushed controller, an adopted view, a presented menu, a second
+   `UINavigationController` over the app root) that a later file trips on.
+3. Fix it so the file leaves the app as it found it, or fix the host if the crash is the library's.
+   The tests keep what they assert today.
+
+Proof: a full `node scripts/gate.mjs harness:ios` run green with the file in it, twice in a row
+(second may be `--rerun-failed` only if the first's red is a test listed in
+`docs/tasks/FOLLOWUPS.md` as a flake). One red-proof line: the change you made reverted -> the full
+run's crash or red line. `check` green, `need --for review` prints nothing missing. Budget 3 h.
