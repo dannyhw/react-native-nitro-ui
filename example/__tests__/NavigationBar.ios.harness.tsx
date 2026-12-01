@@ -7,7 +7,7 @@ import {
   it,
   render,
 } from 'react-native-harness';
-import { DatePicker, Menu } from 'react-native-nitro-ui';
+import { DatePicker, Menu, Picker } from 'react-native-nitro-ui';
 
 /**
  * The example app's test-only probe moves a mounted control into a real `UINavigationBar`'s view
@@ -17,10 +17,16 @@ import { DatePicker, Menu } from 'react-native-nitro-ui';
  * The flags of `adoptIntoBar` change how the control reaches the bar: 1 puts it in a centring
  * wrapper as iOS 26 does, 2 takes it out of the window first so it enters a window again inside the
  * bar, and 4 has a container adopt it during a layout pass.
+ *
+ * Every answer says which controller UIKit holds the control's view by (`owner`), which controller
+ * the library made a parent of (`container`), and what the probe's own controller holds: a
+ * navigation controller's stack and top. Its children *are* its screens, so a control contained in
+ * one becomes a screen an app never asked for, and the back button lands on the control.
  */
 type BarProbeModule = {
   adoptIntoBar(via: number): Promise<string>;
   barGeometry(): Promise<string>;
+  popupRows(): Promise<string>;
   releaseBar(): Promise<string>;
 };
 const barProbe = TurboModuleRegistry.getEnforcing(
@@ -35,10 +41,13 @@ type DatePickerHandle = {
   nuiTestPresent(): void;
   nuiTestStateReport(): string;
 };
+type PickerHandle = {
+  nuiTestSelect(index: number): void;
+};
 
-const handles = new Map<string, MenuHandle | DatePickerHandle>();
+const handles = new Map<string, MenuHandle | DatePickerHandle | PickerHandle>();
 const capture =
-  <T extends MenuHandle | DatePickerHandle>(testId: string) =>
+  <T extends MenuHandle | DatePickerHandle | PickerHandle>(testId: string) =>
   (view: T): void => {
     handles.set(testId, view);
   };
@@ -134,6 +143,26 @@ function renderDatePicker(): void {
   );
 }
 
+/** The options the Picker in the bar is given; a test asserts one of them by name. */
+const PICKER_OPTIONS = ['Oldest first', 'By size'];
+
+function renderPicker(): void {
+  render(
+    <View testID="picker-slot" style={{ width: 140, height: 44 }}>
+      <Picker
+        options={PICKER_OPTIONS}
+        selectedIndex={0}
+        hybridRef={capture<PickerHandle>('picker-handle')}
+      />
+    </View>
+  );
+}
+
+/** The probe's stack, unchanged and ending on its own screen - what an app's back button needs. */
+function expectScreenOnTop(answer: string): void {
+  expect(answer).toContain('stack=1 top=NitroUiProbeScreen');
+}
+
 afterEach(async () => {
   await barProbe.releaseBar();
   handles.clear();
@@ -148,9 +177,10 @@ describe('a control in a navigation bar', () => {
 
     const adopted = await barProbe.adoptIntoBar(0);
     expect(adopted).toContain('inBar=1');
-    // The bar's view belongs to its navigation controller, so that is the controller UIKit will
-    // accept as the parent of the control's hosting controller.
-    expect(adopted).toContain('container=UINavigationController');
+    // The bar's view belongs to its navigation controller, so that is the controller UIKit holds
+    // the control's view by - and a stack is not allowed to gain an entry from it.
+    expect(adopted).toContain('owner=UINavigationController');
+    expectScreenOnTop(adopted);
     expect(await barProbe.barGeometry()).toContain('inside=1');
     expect(await waitDrawnMenu('menu-slot-handle')).toContain(
       'Recently edited'
@@ -161,7 +191,9 @@ describe('a control in a navigation bar', () => {
     renderDatePicker();
     await handle<DatePickerHandle>('picker-handle');
 
-    expect(await barProbe.adoptIntoBar(0)).toContain('inBar=1');
+    const adopted = await barProbe.adoptIntoBar(0);
+    expect(adopted).toContain('inBar=1');
+    expectScreenOnTop(adopted);
     await waitPresented('picker-handle');
   });
 
@@ -171,28 +203,50 @@ describe('a control in a navigation bar', () => {
 
     // A header item that is rebuilt - a pushed screen, changed header options - is mounted into a
     // bar that already holds its item, so this is the control's first sight of a window.
-    expect(await barProbe.adoptIntoBar(2)).toContain('inBar=1');
+    const adopted = await barProbe.adoptIntoBar(2);
+    expect(adopted).toContain('inBar=1');
+    expectScreenOnTop(adopted);
     await waitPresented('picker-handle');
+  });
+
+  it('opens a Picker popup from the bar', async () => {
+    renderPicker();
+    await handle<PickerHandle>('picker-handle');
+
+    const adopted = await barProbe.adoptIntoBar(0);
+    expect(adopted).toContain('inBar=1');
+    expectScreenOnTop(adopted);
+    // The rows of the popup the bar item's own trigger carries: a `UIButton` whose `menu` SwiftUI
+    // filled in and shows as its primary action is a control that opens on a tap.
+    expect(await barProbe.popupRows()).toContain(
+      `menu=${PICKER_OPTIONS.join(',')}`
+    );
   });
 
   it('adopts a control through the bar item wrapper of iOS 26', async () => {
     renderMenu('menu-slot');
     await handle<MenuHandle>('menu-slot-handle');
 
-    expect(await barProbe.adoptIntoBar(1 | 4)).toContain('inBar=1');
+    const adopted = await barProbe.adoptIntoBar(1 | 4);
+    expect(adopted).toContain('inBar=1');
+    expectScreenOnTop(adopted);
     expect(await waitDrawnMenu('menu-slot-handle')).toContain('Title A-Z');
   });
 
-  it('is contained in the controller that holds it in the bar', async () => {
+  it("leaves a bar item out of its controller's content", async () => {
     renderMenu('menu-slot');
     await handle<MenuHandle>('menu-slot-handle');
 
-    // A bar's view belongs to its navigation controller, so that is the controller UIKit lets the
-    // control be contained in. Anything else is a contradiction it raises on `addChild` for.
-    const contained = await barProbe.adoptIntoBar(0);
-    expect(contained).toContain('containerHolds=1');
-    expect(contained).toContain('containerWindowed=1');
-    expect(contained).not.toContain('container=none');
+    // A bar's view belongs to its navigation controller, and that controller's children are its
+    // screens: naming it as the host's parent would push the control as a screen, so the library
+    // leaves the control uncontained and presents from the nearest controller in the window.
+    const adopted = await barProbe.adoptIntoBar(0);
+    expect(adopted).toContain('owner=UINavigationController');
+    expect(adopted).toContain('container=none');
+    expectScreenOnTop(adopted);
+    expect(await waitDrawnMenu('menu-slot-handle')).toContain(
+      'Recently edited'
+    );
   });
 
   it('survives a bar item that is taken away and put back', async () => {
@@ -202,9 +256,12 @@ describe('a control in a navigation bar', () => {
     await barProbe.adoptIntoBar(0);
     const back = await barProbe.releaseBar();
     expect(back).toContain('inBar=0');
+    // Out of the bar and in the screen again, the control is contained as it always was.
     expect(back).toContain('containerHolds=1');
 
-    expect(await barProbe.adoptIntoBar(0)).toContain('inBar=1');
+    const adopted = await barProbe.adoptIntoBar(0);
+    expect(adopted).toContain('inBar=1');
+    expectScreenOnTop(adopted);
     expect(await waitDrawnMenu('menu-slot-handle')).toContain(
       'Recently edited'
     );

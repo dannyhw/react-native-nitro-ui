@@ -15,7 +15,14 @@ enum {
   NitroUiAdoptLayout = 4,
 };
 
-/** The bar the probe built, kept alive between calls: UIKit holds bar items weakly. */
+/** The probe's screen, named so a test can read the stack's top as a class it knows. */
+@interface NitroUiProbeScreen : UIViewController
+@end
+
+@implementation NitroUiProbeScreen
+@end
+
+/** The controller the probe built, kept alive between calls: UIKit holds bar items weakly. */
 @interface NitroUiBarProbeBar : NSObject
 @property(nonatomic, strong) UINavigationController *controller;
 @property(nonatomic, weak) UINavigationItem *item;
@@ -36,6 +43,20 @@ static NitroUiBarProbeBar *_bar = nil;
 /// A view that is never in a window: it holds a stashed control, so a control can leave the window
 /// and come back inside the bar, which is when a bar item's containment is set up.
 static UIView *_orphan = nil;
+
+/// Puts a box back in the view React mounted it in, where React must find it to unmount it. A bar
+/// item or a popup that took the box leaves it elsewhere.
+static void NitroUiRestoreHome(UIView *box, UIView *home, NSInteger index) {
+  if (box == nil || home == nil || box.superview == home) {
+    return;
+  }
+  [box removeFromSuperview];
+  [home insertSubview:box atIndex:MIN(index, (NSInteger)home.subviews.count)];
+}
+
+static void NitroUiHomeSlot(void) {
+  NitroUiRestoreHome(_bar.slot, _bar.slotSuperview, _bar.slotIndex);
+}
 
 /**
  * Runs `block` on the main queue, inline when the caller is already there. React hands a module
@@ -128,6 +149,28 @@ static BOOL NitroUiHolds(UIViewController *controller, UIView *view) {
   return [view isDescendantOfView:controller.view];
 }
 
+/** The controller UIKit attributes `view` to: the nearest in the responder chain whose view holds
+ * it. This is the question a container answers with its content - a navigation controller's stack,
+ * a tab controller's tabs - so it is asked here rather than read off the library's answer. */
+static UIViewController *NitroUiOwnerOf(UIView *view) {
+  for (UIResponder *responder = view.nextResponder; responder != nil;
+       responder = responder.nextResponder) {
+    if ([responder isKindOfClass:[UIViewController class]] &&
+        NitroUiHolds((UIViewController *)responder, view)) {
+      return (UIViewController *)responder;
+    }
+  }
+  return nil;
+}
+
+/** What the probe's navigation controller holds. Its children are its screens, so a control
+ * contained in one becomes a screen an app never asked for, and the back button lands on it. */
+static NSString *NitroUiStackOf(UINavigationController *controller) {
+  return [NSString stringWithFormat:@" stack=%lu top=%@",
+                                    (unsigned long)controller.viewControllers.count,
+                                    NitroUiName(controller.topViewController)];
+}
+
 /** The bar `view` hangs in, or nil when it is not in one. */
 static UINavigationBar *NitroUiBarOf(UIView *view) {
   for (UIView *current = view.superview; current != nil; current = current.superview) {
@@ -157,12 +200,16 @@ static NSString *NitroUiDescribe(UIView *slot) {
   UIView *host = NitroUiFindHost(slot);
   NSArray<UIResponder *> *chain =
       NitroUiResponderChain(host != nil ? host : slot);
+  UIViewController *owner = host == nil ? nil : NitroUiOwnerOf(host);
   UIViewController *container = NitroUiContainerOf(host, chain);
   return [NSString stringWithFormat:
-      @"inBar=%d host=%@ container=%@ containerHolds=%d containerWindowed=%d inWindow=%d",
+      @"inBar=%d host=%@ owner=%@ container=%@ containerHolds=%d containerWindowed=%d "
+      @"inWindow=%d%@",
       NitroUiBarOf(slot) != nil, host == nil ? @"none" : NitroUiName(host),
+      owner == nil ? @"none" : NitroUiName(owner),
       container == nil ? @"none" : NitroUiName(container),
-      NitroUiHolds(container, host), container.view.window != nil, slot.window != nil];
+      NitroUiHolds(container, host), container.view.window != nil, slot.window != nil,
+      NitroUiStackOf(_bar.controller)];
 }
 
 /**
@@ -239,6 +286,55 @@ static UIView *NitroUiCentringWrapper(UIView *content) {
   return wrapper;
 }
 
+/** The control's own trigger, matched by public API (a `UIButton` whose `menu` is set) rather than
+ * by SwiftUI's private class name: a Menu's popup and a menu-style Picker are both handed over as a
+ * button's menu. */
+static UIButton *NitroUiMenuButtonInView(UIView *root) {
+  if ([root isKindOfClass:[UIButton class]] && ((UIButton *)root).menu != nil) {
+    return (UIButton *)root;
+  }
+  for (UIView *child in root.subviews) {
+    UIButton *found = NitroUiMenuButtonInView(child);
+    if (found != nil) {
+      return found;
+    }
+  }
+  return nil;
+}
+
+/** The titles UIKit was given for the popup's rows, in menu order. */
+static NSString *NitroUiDescribeMenu(NSArray<UIMenuElement *> *elements) {
+  NSMutableArray<NSString *> *parts = [NSMutableArray array];
+  for (UIMenuElement *element in elements) {
+    if ([element isKindOfClass:[UIMenu class]]) {
+      [parts addObject:[NSString stringWithFormat:@"(%@:%@)", ((UIMenu *)element).title,
+                                                  NitroUiDescribeMenu(((UIMenu *)element).children)]];
+    } else {
+      [parts addObject:element.title ?: @"?"];
+    }
+  }
+  return [parts componentsJoinedByString:@","];
+}
+
+/// The `UIControl` class names under `root`, nearest first, few enough to read in a failure.
+static void NitroUiCollectControls(UIView *root, NSMutableArray<NSString *> *names) {
+  if ([root isKindOfClass:[UIControl class]]) {
+    [names addObject:NitroUiName(root)];
+  }
+  for (UIView *child in root.subviews) {
+    if (names.count < 4) {
+      NitroUiCollectControls(child, names);
+    }
+  }
+}
+
+/** The navigation controller the probe holds, or nil when it holds another kind. */
+static UINavigationController *NitroUiProbeNavigation(void) {
+  return [_bar.controller isKindOfClass:[UINavigationController class]]
+             ? (UINavigationController *)_bar.controller
+             : nil;
+}
+
 @interface NitroUiBarProbe : NSObject <RCTBridgeModule>
 @end
 
@@ -267,7 +363,7 @@ RCT_EXPORT_METHOD(adoptIntoBar:(NSNumber *)via
     }
     NSInteger flags = via.integerValue;
 
-    UIViewController *screen = [[UIViewController alloc] init];
+    UIViewController *screen = [[NitroUiProbeScreen alloc] init];
     screen.view.backgroundColor = UIColor.systemBackgroundColor;
     UINavigationController *controller =
         [[UINavigationController alloc] initWithRootViewController:screen];
@@ -289,8 +385,11 @@ RCT_EXPORT_METHOD(adoptIntoBar:(NSNumber *)via
     controller.view.frame = CGRectMake(0, 0, window.bounds.size.width, 120);
     controller.view.autoresizingMask =
         UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleBottomMargin;
-    // The stack's view goes inside the root controller's view, as a navigation container's does.
+    // Contained as a navigation library leaves its stack: a child controller of the controller
+    // whose view holds the stack, so the responder chain above the bar matches an app's.
+    [root addChildViewController:controller];
     [root.view addSubview:controller.view];
+    [controller didMoveToParentViewController:root];
 
     UIView *itemView = slot;
     if ((flags & NitroUiAdoptWrapper) != 0) {
@@ -307,6 +406,34 @@ RCT_EXPORT_METHOD(adoptIntoBar:(NSNumber *)via
     [controller.view layoutIfNeeded];
 
     resolve(NitroUiDescribe(slot));
+  });
+}
+
+/**
+ * Answers what the hosted control's popup would show, as its own trigger holds them. The popup is
+ * not opened from here: opening one takes the control's box out of the bar and hands it back on a
+ * later turn, a turn too late for React's tree to survive the move. The trigger is public API - a
+ * `UIButton` whose `menu` SwiftUI filled in and shows as its primary action - so its rows are the
+ * rows a tap shows.
+ */
+RCT_EXPORT_METHOD(popupRows:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+  NitroUiOnMain(^{
+    UIView *host = NitroUiFindHost(NitroUiKeyWindow());
+    if (host == nil) {
+      reject(@"no_control", @"no mounted nitro-ui control is in the window", nil);
+      return;
+    }
+    UIButton *button = NitroUiMenuButtonInView(host);
+    NSString *menu = button == nil || button.menu == nil
+                         ? @"-"
+                         : NitroUiDescribeMenu(button.menu.children);
+    NSMutableArray<NSString *> *controls = [NSMutableArray array];
+    NitroUiCollectControls(host, controls);
+    resolve([NSString stringWithFormat:@"trigger=%@ primary=%d menu=%@ controls=%@",
+                                             button == nil ? @"none" : NitroUiName(button),
+                                             button.showsMenuAsPrimaryAction, menu,
+                                             [controls componentsJoinedByString:@","]]);
   });
 }
 
@@ -339,21 +466,17 @@ RCT_EXPORT_METHOD(releaseBar:(RCTPromiseResolveBlock)resolve
     }
     UIView *slot = _bar.slot;
     UINavigationController *controller = _bar.controller;
-    UIView *superview = _bar.slotSuperview;
+    // Out of the bar first - the box *is* the item's view for an item built from it - and only then
+    // back into the tree React mounted it in.
     [_bar.item setRightBarButtonItem:nil animated:NO];
     [_bar.itemView removeFromSuperview];
-    [slot removeFromSuperview];
-    // Back into React's tree at the index it left, so React's own child list stays true.
-    if (superview != nil) {
-      [superview insertSubview:slot
-                       atIndex:MIN(_bar.slotIndex, (NSInteger)superview.subviews.count)];
-    }
+    NitroUiHomeSlot();
     [controller willMoveToParentViewController:nil];
     [controller.view removeFromSuperview];
     [controller removeFromParentViewController];
     _orphan = nil;
     NSString *after = NitroUiDescribe(slot);
-    [superview setNeedsLayout];
+    [slot.superview setNeedsLayout];
     _bar = nil;
     resolve(after);
   });
