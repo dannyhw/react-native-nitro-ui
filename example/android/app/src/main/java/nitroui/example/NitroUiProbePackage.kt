@@ -29,6 +29,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlags
 import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.uimanager.ViewManager
 import com.margelo.nitro.nitroui.SearchFieldStrings
+import com.margelo.nitro.nitroui.core.NitroComposeHost
 
 /**
  * Test-only probe for the harness suite: answers questions about the process and its view
@@ -588,6 +589,11 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
       val index = parent.indexOfChild(host)
       val frame = windowFrame(host)
       parent.removeViewAt(index)
+      // A control composes once, against the owner the tree offered when it first attached, so
+      // moving it would not move that. Dropping it is the library's own recycle step: the
+      // composition that follows belongs to the container's owner, as a screen's compositions
+      // belong to the fragment its screen appeared in.
+      host.drop()
       val scene = Scene(testTag, host, parent, index, frame, newFragmentContainer(activity, frame))
       attachToFragment(activity, scene)
       "${host.javaClass.simpleName}|${compositionState(host)}"
@@ -779,7 +785,12 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
     }
     if (view is ViewGroup) {
       for (index in 0 until view.childCount) {
-        findComposeView(view.getChildAt(index))?.let { return it }
+        val child = view.getChildAt(index)
+        // A hosted child's own content view holds no composition: the group's is elsewhere.
+        if (child is NitroComposeHost<*>) {
+          continue
+        }
+        findComposeView(child)?.let { return it }
       }
     }
     return null
@@ -789,9 +800,9 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
    * The hosted control a test tagged: the tag may sit on the host, on a wrapper around it, or
    * on something the host wraps.
    */
-  private fun findHostForTag(root: View, testTag: String): View? {
+  private fun findHostForTag(root: View, testTag: String): NitroComposeHost<*>? {
     val tagged = root.findViewWithTag<View>(testTag) ?: return null
-    if (tagged is com.margelo.nitro.nitroui.core.NitroComposeHost<*>) {
+    if (tagged is NitroComposeHost<*>) {
       return tagged
     }
     if (tagged is ViewGroup) {
@@ -799,7 +810,7 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
     }
     var parent = tagged.parent
     while (parent is View) {
-      if (parent is com.margelo.nitro.nitroui.core.NitroComposeHost<*>) {
+      if (parent is NitroComposeHost<*>) {
         return parent
       }
       parent = parent.parent
@@ -817,7 +828,7 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
 
   private data class Scene(
     val tag: String,
-    val host: View,
+    val host: NitroComposeHost<*>,
     val parent: ViewGroup,
     val index: Int,
     /** Left, top, width and height in the window, where the control was before it moved. */
