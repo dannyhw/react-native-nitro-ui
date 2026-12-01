@@ -45,13 +45,13 @@ nothing into the bar.
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `03654d6339ca` | 54.4 s | start 15.2 / med 15.2 / max 18.3 |
-| `harness:ios` | **FAIL** | 4 failed of 639 tests / 33 suites + isolated 6 tests / 3 suites | `03654d6339ca` (harness:ios digest) | 15 m 11 s | start 12.9 / med 5.1 / max 12.9 |
-| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `03654d6339ca` (harness:android digest) | 18 m 43 s | start 12.9 / med 4.8 / max 12.9 |
+| `check` | **PASS** | 2311 tests / 108 suites | `24fd764c3353` | 57.0 s | start 11.7 / med 16.0 / max 16.5 |
+| `harness:ios` | **PASS** | 638 tests / 33 suites + isolated 6 tests / 3 suites | `24fd764c3353` (harness:ios digest) | 15 m 46 s | start 48.9 / med 36.2 / max 146.0 |
+| `harness:android` | **PASS** | 693 tests / 34 suites + isolated 6 tests / 3 suites | `24fd764c3353` (harness:android digest) | 19 m 10 s | start 19.0 / med 6.8 / max 140.0 |
 | `real-input:ios` | missing | — | — | — | — |
-| `real-input:android` | missing | — | — | — | — |
-| `harness:ios:HostPopups` | **PASS** | 4 tests / 1 suites | `03654d6339ca` (harness:ios digest) | 13.8 s | start 2.8 / med 3.8 / max 4.8 |
-| `harness:ios:NavigationBar` | **PASS** | 9 tests / 1 suites | `03654d6339ca` (harness:ios digest) | 15.2 s | start 23.5 / med 18.7 / max 23.5 |
+| `real-input:android` | **PASS** (CI run 46654885495; from `merge/train2`) | — | `73bbb1af3017` (real-input:android digest) | 61 m 48 s | — |
+| `harness:ios:HostPopups` | stale | 4 tests / 1 suites | 03654d6339ca (not this tree) | 13.8 s | start 2.8 / med 3.8 / max 4.8 |
+| `harness:ios:NavigationBar` | stale | 9 tests / 1 suites | d34f044ca57d (not this tree) | 14.8 s | start 5.9 / med 6.0 / max 6.1 |
 | `harness:ios:NavigationBar:-t:draws%20a%20Menu` | stale | 1 failed of 8 tests / 1 suites | 021f5c0bc890 (not this tree) | 11.5 s | start 5.1 / med 5.7 / max 6.3 |
 | `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Clands%20a%20pop%20back` | stale | 8 tests / 1 suites | db7daf99c9ed (not this tree) | 10.0 s | start 3.7 / med 3.8 / max 3.9 |
 | `harness:ios:NavigationBar:-t:draws%20a%20Menu%7Copens%20a%20Picker%20popup` | stale | 0 tests / 1 suites | db7daf99c9ed (not this tree) | 9.8 s | start 3.9 / med 4.5 / max 5.1 |
@@ -75,9 +75,9 @@ nothing into the bar.
 | `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7CPicker%20popup` | stale | 0 tests / 1 suites | 4cf348f787fb (not this tree) | 10.0 s | start 6.9 / med 7.6 / max 8.4 |
 | `harness:ios:NavigationBar:-t:taken%20away%20and%20put%20back%7Ctab%20controller` | stale | 9 tests / 1 suites | 4cf348f787fb (not this tree) | 10.9 s | start 6.3 / med 6.3 / max 6.3 |
 | `harness:ios:NavigationBar:-t:wrapper%20of%20iOS%2026` | stale | 9 tests / 1 suites | 241e8ef5a589 (not this tree) | 10.2 s | start 17.5 / med 16.6 / max 17.5 |
-| `harness:ios:NavigationBar:HostPopups` | **FAIL** | 4 failed of 13 tests / 2 suites | `03654d6339ca` (harness:ios digest) | 33.8 s | start 4.5 / med 7.5 / max 9.0 |
+| `harness:ios:NavigationBar:HostPopups` | stale | 4 tests / 2 suites | f5332f139401 (not this tree) | 20.0 s | start 3.4 / med 4.5 / max 4.5 |
 
-`need --for review`: need: 1 gate(s) missing for review: harness:ios.
+`need --for review`: need: review is satisfied on this code tree.
 
 ## Red proofs
 
@@ -172,3 +172,24 @@ iOS 27 "presenting from a detached view controller" log, but a menu opened and d
 main-thread turn stayed presented and blocked later presses (`harness:ios` red in `HostPopups`).
 The code tree is back to round one's (4d0c0a1c), which a real app showed to mount, open, select and
 pop cleanly. The log is tracked as its own issue.
+
+## Fix round 3
+
+Rebased on `main` at `8e3efcc`; the host file is untouched and no assertion was lost. Two full
+`harness:ios` runs, green, file in them: 638 tests / 33 suites + isolated 6, 14 m 59 s and 15 m 46 s,
+`NavigationBar` first in both. No change is justified, and nothing reproduces: what the file leaves is
+clean - `afterEach` releases the bar, the iOS 26 wrapper, the stashed control and the probe's
+controller - and the suite costs 2.8-3.5 s, an isolated suite's warm cost, so standing first in
+`files` only asks it to install the app.
+
+CI 46583826361 is not this file. The app stops answering at 06:15:24, mid `FORM TRACE` in the Form
+suite; `app heartbeat timed out` at 06:15:46 kills `Picker`; the run totals 588 tests against the
+suite's 638, so the app went during `DatePicker`. `NavigationBar` fails once, in the run's last
+seconds, with "the app bridge disconnected" and not one of its 8 tests run - it is the file owed a
+turn when the app died, not the one that killed it. That is the late-arrival CI family in
+`docs/tasks/FOLLOWUPS.md`: heartbeat losses with no crash log, a Form scroll that never registered.
+
+
+Round three adds no code, so there is no mutation to show: the two green full `harness:ios` runs in
+the table are the proof this round asked for, and the round's real finding is the evidence above
+against its premise.
