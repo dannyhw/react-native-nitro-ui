@@ -5827,11 +5827,11 @@ final class RealInputTests: XCTestCase {
   /// and none of them is the highlight.
   ///
   /// A row's frame is in points and a frame's pixels are not, so the scale comes from the
-  /// frame's own width against the screen's - which holds both for an XCTest screenshot and
-  /// for one taken by the machine driving the simulator.
+  /// frame's own width against the app window's - the space those row frames are in, which
+  /// holds both for an XCTest screenshot and for one taken by the machine driving the simulator.
   private func rowRegion(of box: CGRect, in image: UIImage) -> UIImage? {
     let pixelsWide = CGFloat(image.cgImage?.width ?? 0)
-    let pointsWide = XCUIScreen.main.frame.width
+    let pointsWide = app.frame.width
     guard pixelsWide > 0, pointsWide > 0, box.width > 0 else { return nil }
     let scale = pixelsWide / pointsWide
     let inset = box.insetBy(dx: box.width * 0.12, dy: box.height * 0.2)
