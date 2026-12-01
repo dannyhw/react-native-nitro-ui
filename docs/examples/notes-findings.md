@@ -129,6 +129,14 @@ These cost the app time and are recorded so nobody re-investigates them here.
 
 Things that looked like defects and were not pinned down. Each needs one focused session.
 
+- **Android, night mode: a control in the app bar paints the light palette.** On every screen the
+  app bar's own icon buttons (New folder, Sort's glyph, compose) draw dark grey on the dark bar and
+  are close to unreadable, while the same `IconButton` artwork in the body of the same screen is
+  light — see a list row's leading icon beside the bar's buttons in one screenshot. The library
+  tints every glyph itself (`android/src/main/java/com/margelo/nitro/nitroui/core/NitroUiIcons.kt:13-14`),
+  so the colour is the control's own Compose theme's, not the drawable's: what differs between the
+  app bar's host and the body's was not pinned down. `nitrouinotes://repro/header-controls` shows
+  the bar's buttons next to a React Native one, in both appearances.
 - `ListItem`'s accessibility label on Android reads its slots twice: the notes list row reports
   `"Groceries, Olive oil, rye flour, coffee, lemons, feta, Groceries, 43m, Olive oil, …"`. It may
   be the reading tool concatenating the row's descendants rather than the row claiming a doubled
