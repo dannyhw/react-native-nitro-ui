@@ -54,13 +54,13 @@ and a press button when none is. The two forms are different native controls.
 - Android uses Material's own components, their colour roles
   (`IconButtonDefaults.*IconButtonColors()` / `*IconToggleButtonColors()`, cached per colour
   scheme as `Button`'s are) and their per-size shapes
-- `standard` and `outlined` have no container, so Material takes their ink — and an
-  `outlined` one's ring — from the ambient content colour: the control provides the scheme's
-  icon-button colour (`ColorScheme.onSurfaceVariant`) there, so both follow light and dark and
-  a `tintColor` still wins. A checked toggle uses Material's own token for that state
   (`IconButtonDefaults.shapes(shape, pressedShape)` and
   `toggleableShapes(shape, pressedShape, checkedShape)`, with the `…RoundShape` /
   `…SquareShape` / `…PressedShape` / `…SelectedShape` tokens for the size).
+- `standard` and `outlined` have no container, so Material takes their ink — and an
+  `outlined` one's ring — from the ambient content colour: the control provides the scheme's
+  icon-button colour (`ColorScheme.onSurfaceVariant`) there, so both follow light and dark and
+  a `tintColor` still wins. A checked toggle uses Material's own token for that state.
 - iOS has no icon-button control. It draws a `Button(action:)` with
   `Label(accessibilityLabel, systemImage:)` under `.labelStyle(.iconOnly)`, and the four variants
   are the four button styles above. `outlined`'s ring is a hairline `RoundedRectangle` stroke
