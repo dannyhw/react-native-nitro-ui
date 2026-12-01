@@ -152,6 +152,19 @@ final class RealInputTests: XCTestCase {
   /// How long every synthesized press is held. Hosted controls drop most presses shorter than
   /// about 0.12 s.
   fileprivate static let pressDwell: TimeInterval = 0.15
+  /// A frame is only evidence of a held finger this far after the press call began:
+  /// XCTest waits for the app to idle and finds the element before the touch goes down.
+  fileprivate static let heldFrameLeadIn: TimeInterval = 1.2
+  /// ... and this far before the call ended: the release is followed by a wait for the
+  /// app to idle, and a highlight on its way out is not one that was held.
+  fileprivate static let heldFrameTail: TimeInterval = 0.6
+
+  /// The environment a run names its held-frame directory under, and the file a check
+  /// leaves in that directory while its finger is down. One marker is enough to have the
+  /// machine driving the simulator screenshot the screen for the rest of the run, so the
+  /// two names live in one place: the lift has to find the file the press left.
+  private static let heldFramesDirEnv = "NITRO_UI_HELD_FRAMES_DIR"
+  private static let heldFramesMarker = "hold"
 
   /// A debug build loads its bundle from Metro, so the first render is not
   /// instant - especially on a machine running several tasks at once.
@@ -174,6 +187,14 @@ final class RealInputTests: XCTestCase {
   }
 
   override func tearDown() {
+    // A press XCTest ends early - a failed assertion inside the hold, an element that
+    // stopped resolving - never reaches the line that lifts the marker, and the recorder
+    // answers a standing marker with a frame until the run ends.
+    if let framesDir = heldFramesDirectory() {
+      try? FileManager.default.removeItem(
+        at: framesDir.appendingPathComponent(Self.heldFramesMarker)
+      )
+    }
     app = nil
     super.tearDown()
   }
@@ -5692,37 +5713,70 @@ final class RealInputTests: XCTestCase {
     )
   }
 
+  /// The directory the run's held-frame recorder writes into, or nil when this run started
+  /// no recorder. The recorder lives on this machine, outside the simulator.
+  private func heldFramesDirectory() -> URL? {
+    ProcessInfo.processInfo.environment[Self.heldFramesDirEnv]
+      .map(URL.init(fileURLWithPath:))
+  }
+
   /// The cell's own highlight: one row's average luminance at rest and inside a held press.
-  /// UIKit paints it and React never hears about it, so the witness is the screen. The sample
-  /// is taken from a background thread with a bounded wait and a timestamp, because a
-  /// screenshot asked for during a press may be served after it: a late sample is logged as
-  /// UNSAMPLED and not asserted on.
+  /// UIKit paints it and React never hears about it, so the witness is the screen.
+  ///
+  /// The held frame is taken by the machine driving the simulator, into the directory the
+  /// runner names in `NITRO_UI_HELD_FRAMES_DIR` (`ios-held-frames.mjs`), because XCTest
+  /// cannot be asked for one while a press is in flight: its activity record joins the
+  /// press's, and a record that outlives the press raises `Activity cannot be used after its
+  /// scope has completed`. What makes a frame a held one is that machine's clock - the moment
+  /// it had the bytes, not the moment this test got round to reading them.
   private func assertRowShowsCellHighlight(
     _ identifier: String,
     echo: String,
     as what: String
   ) throws {
     let element = try required(identifier, as: what)
-    guard let atRest = element.frame.width > 0 ? meanLuminance(of: element.screenshot().image) : nil else {
+    let box = element.frame
+    let atRestShot = XCUIScreen.main.screenshot().image
+    guard
+      box.width > 0,
+      let atRestImage = rowRegion(of: box, in: atRestShot),
+      let atRest = meanLuminance(of: atRestImage)
+    else {
       XCTFail("could not read the pixels of \(what) (\(identifier)) at rest, so the highlight cannot be measured.")
+      return
+    }
+    guard let framesDir = heldFramesDirectory() else {
+      XCTFail(
+        "no NITRO_UI_HELD_FRAMES_DIR: the frame a row's highlight is measured from has to "
+          + "come from outside XCTest while the press is in flight, and only the run knows "
+          + "the directory its held-frame recorder writes."
+      )
       return
     }
 
     let hold: TimeInterval = 2.5
-    let sampleAfter: TimeInterval = 0.8
+    let watched = HeldFramesWatch()
     let group = DispatchGroup()
-    var held: CGFloat?
-    var sampledAt: Date?
     group.enter()
-    DispatchQueue.global().asyncAfter(deadline: .now() + sampleAfter) {
-      held = self.meanLuminance(of: element.screenshot().image)
-      sampledAt = Date()
+    DispatchQueue.global().async {
+      watched.collect(in: framesDir)
       group.leave()
     }
+    // The recorder answers a marker with a frame about every half second, so several of
+    // them land inside a press this long.
+    try? "real-input".write(
+      to: framesDir.appendingPathComponent(Self.heldFramesMarker),
+      atomically: true,
+      encoding: .utf8
+    )
     let before = echoText(echo)
     let pressBegan = Date()
     element.press(forDuration: hold)
     let pressEnded = Date()
+    try? FileManager.default.removeItem(
+      at: framesDir.appendingPathComponent(Self.heldFramesMarker)
+    )
+    watched.stop()
     _ = group.wait(timeout: .now() + 10)
 
     let after = echoText(echo)
@@ -5733,34 +5787,83 @@ final class RealInputTests: XCTestCase {
         + "\"\(before)\" -> \"\(after)\"."
     )
 
-    guard let held, let sampledAt else {
-      print(
-        "real-input form highlight: UNSAMPLED \(what) (\(identifier)) - the screenshot "
-          + "requested \(sampleAfter)s into a \(hold)s press never came back. Rest luminance "
-          + "\(atRest). Not a pass: the highlight is unmeasured on iOS."
+    let frames = watched.collected()
+    guard !frames.isEmpty else {
+      XCTFail(
+        "no frame was written to \(framesDir.path) while \(what) (\(identifier)) was held, "
+          + "so the highlight was never measured. The run needs the held-frame recorder the "
+          + "run names in NITRO_UI_HELD_FRAMES_DIR. Rest luminance \(atRest)."
       )
       return
     }
-    guard sampledAt < pressEnded else {
+    let inside = frames.filter {
+      $0.capturedAt > pressBegan.addingTimeInterval(Self.heldFrameLeadIn)
+        && $0.capturedAt < pressEnded.addingTimeInterval(-Self.heldFrameTail)
+    }
+    guard !inside.isEmpty else {
       print(
-        "real-input form highlight: UNSAMPLED \(what) (\(identifier)) - the screenshot was "
-          + "served \(sampledAt.timeIntervalSince(pressBegan))s after the press began, i.e. "
-          + "after it released, so it cannot show a highlight. Rest \(atRest), late sample "
-          + "\(held). Not a pass: the highlight is unmeasured on iOS."
+        "real-input form highlight: UNSAMPLED \(what) (\(identifier)) - \(frames.count) "
+          + "frame(s) were taken and none of them between \(Self.heldFrameLeadIn)s after the "
+          + "press began and \(Self.heldFrameTail)s before it released, at "
+          + frames.map { String(format: "%.2f", $0.capturedAt.timeIntervalSince(pressBegan)) }
+            .joined(separator: ", ")
+          + "s. Rest \(atRest). Not a pass: the highlight is unmeasured on iOS."
+      )
+      return
+    }
+    let measured = inside.compactMap { frame -> (mean: CGFloat, path: String)? in
+      guard
+        let image = UIImage(contentsOfFile: frame.path),
+        let region = rowRegion(of: box, in: image),
+        let mean = meanLuminance(of: region)
+      else { return nil }
+      return (mean, frame.path)
+    }
+    guard let darkest = measured.min(by: { $0.mean < $1.mean }) else {
+      XCTFail(
+        "none of the \(inside.count) frames taken inside the press of \(what) "
+          + "(\(identifier)) could be read as an image, so the highlight is unmeasured."
       )
       return
     }
     print(
       "real-input form highlight: \(what) (\(identifier)) luminance rest=\(atRest) "
-        + "held=\(held) sampled \(sampledAt.timeIntervalSince(pressBegan))s into a \(hold)s press"
+        + "held=\(darkest.mean) over \(measured.count) frame(s) taken "
+        + inside.map { String(format: "%.2f", $0.capturedAt.timeIntervalSince(pressBegan)) }
+          .joined(separator: ", ")
+        + "s into a \(hold)s press"
     )
     XCTAssertLessThan(
-      held,
+      darkest.mean,
       atRest - 0.01,
       "\(what) (\(identifier)) is no darker with the finger down than at rest: luminance "
-        + "\(held) held against \(atRest) at rest, sampled inside the press. UIKit is not "
+        + "\(darkest.mean) held against \(atRest) at rest, in the darkest of "
+        + "\(measured.count) frames taken while the press was held. UIKit is not "
         + "highlighting the cell, so a row's press arrives without the feedback that says it did."
     )
+  }
+
+  /// The band of a full-screen frame that a row covers, inset away from the row's edges.
+  /// The touch point, a rounded corner and a row that shifted a point all live at the edges,
+  /// and none of them is the highlight.
+  ///
+  /// A row's frame is in points and a frame's pixels are not, so the scale comes from the
+  /// frame's own width against the app window's - the space those row frames are in, which
+  /// holds both for an XCTest screenshot and for one taken by the machine driving the simulator.
+  private func rowRegion(of box: CGRect, in image: UIImage) -> UIImage? {
+    let pixelsWide = CGFloat(image.cgImage?.width ?? 0)
+    let pointsWide = app.frame.width
+    guard pixelsWide > 0, pointsWide > 0, box.width > 0 else { return nil }
+    let scale = pixelsWide / pointsWide
+    let inset = box.insetBy(dx: box.width * 0.12, dy: box.height * 0.2)
+    let region = CGRect(
+      x: inset.minX * scale,
+      y: inset.minY * scale,
+      width: inset.width * scale,
+      height: inset.height * scale
+    ).integral
+    guard region.width > 0, region.height > 0, let pixels = image.cgImage else { return nil }
+    return pixels.cropping(to: region).map(UIImage.init(cgImage:))
   }
 
   /// A field near the bottom of a long form, focused by a real tap, is still on screen above
@@ -6401,6 +6504,60 @@ final class RealInputTests: XCTestCase {
     let green = CGFloat(pixel[1]) / 255
     let blue = CGFloat(pixel[2]) / 255
     return red * 0.299 + green * 0.587 + blue * 0.114
+  }
+}
+
+/// The frames the machine driving the simulator wrote while a press was held.
+///
+/// Collecting them is `FileManager` alone, so it runs on another thread without opening an
+/// XCTest activity there - which is the reason the frames come from outside the test.
+private final class HeldFramesWatch {
+  private let lock = NSLock()
+  private var stopped = false
+  private var seen: Set<String> = []
+  private var frames: [(path: String, capturedAt: Date)] = []
+
+  func stop() {
+    lock.lock()
+    stopped = true
+    lock.unlock()
+  }
+
+  /// Every frame taken so far, oldest first.
+  func collected() -> [(path: String, capturedAt: Date)] {
+    lock.lock()
+    defer { lock.unlock() }
+    return frames
+  }
+
+  /// Takes in every frame written into `directory` until `stop` is called or `deadline`
+  /// passes.
+  ///
+  /// The deadline is for the press this thread cannot see: a test that XCTest ends inside
+  /// the hold never reaches `stop`, and a thread reading a directory for the rest of the
+  /// run is load the cases after it pay for. A check that is asked to wait does so for
+  /// seconds, so a minute is never the reason a frame was missed.
+  func collect(in directory: URL, deadline: Date = Date(timeIntervalSinceNow: 60)) {
+    let finder = FileManager.default
+    while Date() < deadline {
+      let names = (try? finder.contentsOfDirectory(atPath: directory.path)) ?? []
+      let found = names.filter { $0.hasPrefix("frame-") && $0.hasSuffix(".png") }
+        .map { directory.appendingPathComponent($0) }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+      lock.lock()
+      for url in found where !seen.contains(url.path) {
+        seen.insert(url.path)
+        if let capturedAt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
+          .contentModificationDate
+        {
+          frames.append((url.path, capturedAt))
+        }
+      }
+      let done = stopped
+      lock.unlock()
+      if done { return }
+      Thread.sleep(forTimeInterval: 0.05)
+    }
   }
 }
 

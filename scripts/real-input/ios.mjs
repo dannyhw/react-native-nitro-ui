@@ -46,6 +46,7 @@ import {
   reportA11yPass,
   reportTabTargets,
 } from './ios-run.mjs';
+import { HELD_FRAMES_DIR_ENV, startHeldFrames } from './ios-held-frames.mjs';
 import { assertSupportedNodeOrReexec } from '../node-version.mjs';
 import { currentCodeTree, recordBuild, repoRootOf } from '../app-stamp.mjs';
 import { iosModuleCacheArgs } from '../build-speed-lib.mjs';
@@ -371,6 +372,12 @@ async function main() {
     const selectors = methods.map(
       (method) => `-only-testing:${SCHEME}/${TEST_CLASS}/${method}`
     );
+    // A check that reads the screen while holding a finger down is served by
+    // this machine, not by XCTest (see ios-held-frames.mjs).
+    const frames = startHeldFrames({
+      udid: device.udid,
+      log: (message) => console.log(`  ${message}`),
+    });
     const tested = await runXcodebuild(
       [
         'test-without-building',
@@ -397,7 +404,11 @@ async function main() {
       {
         logFile: testLog,
         what: 'running the real-input cases',
-        env: { ...buildEnv, [A11Y_CASES_ENV]: plan.a11yCases.join(',') },
+        env: {
+          ...buildEnv,
+          [A11Y_CASES_ENV]: plan.a11yCases.join(','),
+          [HELD_FRAMES_DIR_ENV]: frames.dir,
+        },
         cwd: root,
         stall: {
           limitMs: STALL_LIMIT_MS,
@@ -411,7 +422,7 @@ async function main() {
           },
         },
       }
-    );
+    ).finally(() => frames.stop());
     status = tested.status;
     if (tested.stalled) {
       throw new Error(

@@ -1955,7 +1955,9 @@ describe('Form row boxes (X29 r2)', () => {
     }
   });
 
-  it('hands no row back as a loss across 400 pt scrolls (X29 r2, item 1)', async () => {
+  // QUARANTINED 2026-12-01: the harness's scroll left the list at 226.67 pt in three runs on two
+  // branches while every loss counter stayed 0; listed in docs/tasks/FOLLOWUPS.md.
+  it.skip('hands no row back as a loss across 400 pt scrolls (X29 r2, item 1)', async () => {
     // iOS only: Android has no cells.
     if (!IOS) return;
     await mount({ mode: 'base', formStyle: SHORT_BOX, ...counters() });

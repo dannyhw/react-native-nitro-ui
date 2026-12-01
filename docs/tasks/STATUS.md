@@ -20,6 +20,10 @@ Name · ID · branch · pull request · next action.
 Newest first: what changed for people using the library, then the task and its pull request. A
 pull request number is left out where the records do not carry one.
 
+- 12-01 Android `IconButton`: a `standard` or `outlined` button draws its glyph and ring in the
+  scheme's icon-button colour, so it is visible in dark mode; it drew them black (FIX43, #154).
+- 12-01 Nothing user-visible: the iOS ListItem and Form held-press highlight check reads its frames
+  from the host while the finger is down, so XCTest no longer throws mid-press (FIX44).
 - 12-01 Android: controls on a native-stack screen are drawn again when you go back to it; a
   push used to leave every control on the covered screen blank and untappable (FIX42, #151).
 - 11-26 Nothing user-visible: a Picker whose `options` change in the same turn as a pick is

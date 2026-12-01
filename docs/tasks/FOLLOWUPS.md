@@ -90,9 +90,13 @@ run time of the failed run, times seen. Copied from task reports at merge. The r
   `--rerun-failed`, seen once.
 - `Menu.harness.tsx` "G7a keeps Material's 112 dp floor" and "Split trigger (E3)" (iOS, CI only),
   a handle that never mounted and a tap that reported nothing, CI `Harness (iOS)` on dispatches of
-  2026-11-26 and twice on 2026-12-01; local runs green. Seen three times on CI.
-- `testRealInputListItem` (iOS), XCUITest "failed" after 158 s, 2026-12-01, `real-input:ios` on a
-  merge run started 07:13 UTC, green on `--rerun-failed`, seen once.
+  2026-11-26 and three times on 2026-12-01; local runs green. Seen four times on CI.
+- `testRealInputListItem` (iOS), tap 5 of 5 on `real-input-listitem-in-form` dropped by
+  `assertOnePressPerTap`, 2026-12-01, `real-input:ios --control list-item` on a task branch started
+  11:40:52 UTC at load 15.4, seen once.
+- `bench --dry-run` "says which release tag it picked, and refuses when there is none"
+  (`scripts/__tests__/bench-dry-run.test.js`), `spawnSync tar EPIPE` at load 9, 2026-12-01, `check` on
+  a task branch started 12:45 UTC, seen once.
 
 ## Quarantined tests
 
@@ -100,6 +104,12 @@ Tests skipped with a `QUARANTINED <date>` comment after a second sighting, each 
 A line here blocks no merge. Its fix queues behind components, and one still here after two weeks
 is raised with the owner once.
 
+- `Form.harness.tsx` "hands no row back as a loss across 400 pt scrolls (X29 r2, item 1)" (iOS),
+  quarantined 2026-12-01 after three reds on two branches (a task branch at 09:26 UTC, then a full
+  run and its `--rerun-failed` completion at 12:59 and 13:14 UTC): the harness's scroll left the
+  list at 226.67 pt while every loss, give-up and wrong-cell counter stayed 0, so the drive did not
+  land, not the Form. It passed in every run earlier the same day on the same iOS code. Bringing it
+  back needs a scroll the test can confirm landed before it reads the cycle.
 - `bottom-sheet.e2e.ts` "a drag up on the two-detent header expands the sheet, Back steps down a
   detent, and a second Back closes it" (Android), quarantined 2026-11-24 after red on a full run and
   on its `--rerun-failed` completion (merge of #123 and #124, the header's top 1391 before and after
@@ -500,3 +510,5 @@ deleted. A `FOLLOWUPS.md:NN` cited in code is a line number from before that pru
 - ContextMenu bottom-edge case (Android): the hold point is proven on one emulator in one navigation mode; on the CI image the system's bottom strip is assumed, not shown, to be one of the two inset types the case reads (it fails loudly if not); the inset parsing is an inline regex in the test, not a shared parser. `support.ts`'s `tapBand` bottom is the screen's bottom on an edge-to-edge app, inside the system gesture strip, where a tap may never reach the app.
 - Form keyboard case evidence (Android): the raw `uiautomator` node cannot be read on the failure path while the driver holds the device's accessibility connection, so that line prints its own failed read; the Form's `ime=` and `scroll=` are not readable outside the app on Android (`FormScreen.tsx` polls them on iOS only). Echoing them on Android would complete the evidence.
 - Compose re-attach (Android): the harness case covers one push/pop cycle (a second would prove the watch moved to the new owner); an attach under an already-destroyed owner clears the pending dispose, so a later attach under a live owner keeps the dead composition (not reached by react-native-screens); each host adds a second activity-lifecycle observer and a `Host` child adds and removes one on every attach (unmeasured; look at the next release bench).
+- real-input:ios held-frame check: a highlight measured from no frame inside the press window prints UNSAMPLED and passes, while a run that took no frame at all is red, and `ios-run.mjs` surfaces neither; a `ready` file from the recorder or one more directory read after a grace would settle both.
+- gates: `need --for review` treats `scripts/real-input/*` as both platforms, so a test-only iOS fix is asked for `harness:ios` too.
