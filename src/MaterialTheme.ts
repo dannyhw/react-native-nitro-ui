@@ -52,8 +52,9 @@ export function setMaterialTheme(theme: MaterialTheme): void {
 }
 
 /**
- * Test-only: the setting and how many theme roots composed under each motion
- * scheme, or `''` on iOS.
+ * Test-only: the setting, how many theme roots composed under each motion scheme,
+ * and the colour scheme (dark or light, and its `onSurfaceVariant` and `primary`
+ * tokens) of the theme root that composed last, or `''` on iOS.
  */
 export function materialThemeReport(): string {
   return materialTheme()?.composedReport() ?? '';

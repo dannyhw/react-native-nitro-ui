@@ -816,7 +816,12 @@ fun NitroUiTheme(content: @Composable () -> Unit) {
   ) {
     // Read by the test harness.
     remember { NitroUiMaterialTheme.noteContentCreated() }
-    NitroUiMaterialTheme.noteComposed(MaterialTheme.motionScheme)
+    NitroUiMaterialTheme.noteComposed(
+      MaterialTheme.motionScheme,
+      dark,
+      MaterialTheme.colorScheme.onSurfaceVariant,
+      MaterialTheme.colorScheme.primary,
+    )
     content()
   }
 }
