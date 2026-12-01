@@ -5,42 +5,41 @@
 
 ## Summary
 
-A hosted control in a navigation-bar item is now contained in the controller UIKit attributes its
-view to, not in whatever the responder chain offers.
+A control in a navigation-bar item is now contained in the controller UIKit attributes its view to,
+not in whatever the responder chain offers, and its popups are presented by a controller of the
+window.
 
-`findContainerViewController()` walked the responder chain and returned the first controller that
-was no navigation or tab controller. For a header item that is the app's root controller, and
-`parent.addChild(hostingController)` then names a parent that contradicts UIKit's own view
-ownership: a bar's view belongs to its navigation controller, and UIKit accepts a child only under
-the nearest controller that owns the child's view. The probe made that call against the controller the
-old walk picks and caught what the library dies of:
+`findContainerViewController()` returned the first controller in the responder chain that was no
+navigation or tab controller. For a header item that is the app's root controller, and
+`addChild(hostingController)` then names a parent UIKit contradicts: a bar's view belongs to its
+navigation controller, which accepts a child only under the nearest controller owning the child's
+view. The probe made that call against the old walk's pick, and the library dies of:
 
 > `child view controller:<…> should have parent view controller:<UINavigationController: …> but
 > requested parent is:<UIViewController: …>`
 
-The chain there runs `_UITAMICAdaptorView > … > UINavigationBar > UILayoutContainerView >
-UINavigationController`; the root controller's view _does_ hold the control, which is why "does it
-hold the view" was never the question the old walk asked. UIKit asks for the _nearest_ owner.
+The root controller's view _does_ hold the control — holding the view was never the question the old
+walk asked. UIKit asks for the _nearest_ owner, and containment now does: the nearest responder whose
+view holds the host, in its window.
 
-Containment now asks that question: the walk returns the nearest responder whose view holds the
-host, in the host's window — the controller UIKit accepts a child under, and no other. Round two
-found that naming that parent is not free for every owner: a navigation controller's children *are*
-its screens, so adopting a bar item there is a push. The owner is therefore asked a second question,
-and a controller that holds its content through its children (navigation, tab, split) adopts nothing
-— the control stays uncontained and presents through the fallback. For a control in a screen body
-nothing changed: its own controller owns its view and is nearer in the chain than the navigation
-controller above it. The skip survives where it was always sound: the fallback presenter when nothing
-owns the view. Presenting cannot contradict the view tree the way `addChild` can, so
-the nearest controller in the window answers it.
+Naming that parent is not free: a navigation controller's children *are* its screens, so adopting a
+bar item there is a push. A controller that holds its content through its children (navigation, tab,
+split) therefore adopts nothing, and the control stays uncontained. A control in a screen body is
+untouched: its own controller owns its view and is nearer.
+
+Not being contained costs a presentation, which follows a different rule — it cannot contradict the
+view tree the way `addChild` can. SwiftUI presents a `Menu` from the controller hosting its content,
+and iOS 27 logs a presentation from a parentless controller as unsupported. The hosting controller
+now forwards one to the nearest controller in the window not already presenting, which is what a
+`DatePicker` popover already used. A contained control presents through UIKit exactly as before.
 
 The proof builds the bar natively (`example/ios/NitroUiExample/NitroUiBarProbe.m`): the example app
-gains no navigation library. It hands a mounted control's box to a `UIBarButtonItem`'s custom view
-of a real `UINavigationController`, four ways a header item arrives — directly, inside the iOS 26
-centring wrapper, adopted during a layout pass, and entering a window for the first time inside the
-bar. A `Menu` draws and opens there, a `DatePicker` presents its popover, and an item removed and
-re-added works again. The probe anchors on the hosted control, not on a `testID`: React's box
-around a control is not what a bar item carries, and a `testID` search finds an empty one — which
-let an earlier draft of this test pass on `main` while it moved nothing into the bar.
+gains no navigation library. A mounted control's box becomes a `UIBarButtonItem`'s custom view of a
+real `UINavigationController`, four ways a header item arrives. A `Menu` draws and opens there, its
+open menu is presented by a controller of the window, a `DatePicker` presents its popover, and an
+item removed and re-added works again. The probe anchors on the hosted control, not a `testID`: a bar
+item carries React's box, not the view a test tagged — an earlier draft passed on `main` having moved
+nothing into the bar.
 
 ## Gates
 
@@ -91,16 +90,17 @@ let an earlier draft of this test pass on `main` while it moved nothing into the
 - No mutation was run for a seventh test: `presents a control no view controller holds` was drafted
   and dropped — lifting React's box into the window to get there trips
   `-[RCTViewComponentView unmountChildComponentView:index:]`, which is the probe breaking React's
-  tree, not the library. So `findPresentingViewController()` stays untested here; it only answers a
-  control no view owns, and a bar item is never one.
+  tree, not the library. The fallback is answered by every bar item on this branch, not left
+  untested: the two `DatePicker` bar tests present through `findPresentingViewController()`, and
+  since fix round 2 every menu the bar opens is presented through it.
 
 ## Files changed
 
 - `ios/core/NitroSwiftUIHost.swift` — containment asks which controller owns the view; the
-  presentation fallback when none does.
+  presentation fallback when none does, and the hosting controller's forwarding to it.
 - `example/ios/NitroUiExample/NitroUiBarProbe.m` — the bar probe: real `UINavigationController`, four
-  ways in, and what containment the control has once it is there.
-- `example/__tests__/NavigationBar.ios.harness.tsx` — the six tests.
+  ways in, what containment the control has once it is there, and who presents a popup it opens.
+- `example/__tests__/NavigationBar.ios.harness.tsx` — the nine tests.
 - `example/ios/NitroUiExample.xcodeproj/project.pbxproj` — builds the probe into the example
   target.
 
@@ -114,11 +114,6 @@ let an earlier draft of this test pass on `main` while it moved nothing into the
   reach the case the override covered.
   Measured on the way: a control moved between two containers inside one window keeps the container
   it chose entering the window.
-- An uncontained bar item hands SwiftUI a presenter with no parent, and iOS 27 logs it: `Presenting
-  view controller <_UIContextMenuActionsOnlyViewController> from detached view controller
-  <UIHostingController<…MenuContent__>> is not supported … will become a hard exception in a future
-  release`. The menu still draws with the right rows. A container that can adopt a bar item without
-  becoming its content — react-native-screens' own screen controller, perhaps — is the open question.
 
 ## Fix round 1
 
