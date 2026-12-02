@@ -160,15 +160,17 @@ export default function EditorScreen() {
 
   const headerRight = useMemo(
     () => (
-      <Menu
-        title="More"
-        accessibilityLabel="Note options"
-        variant="text"
-        systemImage={icons.more.ios}
-        androidIcon={icons.more.android}
-        group={headerMenu}
-        onSelect={onMenuAction}
-      />
+      <View style={styles.headerRow}>
+        <Menu
+          title="More"
+          accessibilityLabel="Note options"
+          variant="text"
+          systemImage={icons.more.ios}
+          androidIcon={icons.more.android}
+          group={headerMenu}
+          onSelect={onMenuAction}
+        />
+      </View>
     ),
     [headerMenu, onMenuAction]
   );

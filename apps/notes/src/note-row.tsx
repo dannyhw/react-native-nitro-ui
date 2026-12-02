@@ -60,7 +60,6 @@ export function NoteRow({ note, onOpen, onSelect }: NoteRowProps) {
         title={title}
         subtitle={preview === '' ? undefined : preview}
         value={noteDateLabel(note.updatedAt)}
-        accessibilityLabel={preview === '' ? title : `${title}, ${preview}`}
         onPress={() => onOpen(note.id)}
       />
     </ContextMenu>
