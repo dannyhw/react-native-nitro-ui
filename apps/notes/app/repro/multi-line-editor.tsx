@@ -21,7 +21,7 @@ export default function MultiLineEditorRepro() {
         options={{ title: 'Multi-line field', headerLargeTitle: false }}
       />
       <ScrollView
-        contentInsetAdjustmentBehavior='automatic'
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ flexGrow: 1 }}
         scrollEnabled={false}
       >
