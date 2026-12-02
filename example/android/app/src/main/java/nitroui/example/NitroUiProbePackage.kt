@@ -608,6 +608,19 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
    */
   @ReactMethod
   fun popToNewFragment(testTag: String, promise: Promise) {
+    popScene(testTag, ownerLiveBeforeAttach = true, promise)
+  }
+
+  /**
+   * [popToNewFragment] in the order react-native-screens pops in: the new fragment view's owner is
+   * still INITIALIZED when the host re-attaches, and is moved to RESUMED only after.
+   */
+  @ReactMethod
+  fun popToUncreatedFragment(testTag: String, promise: Promise) {
+    popScene(testTag, ownerLiveBeforeAttach = false, promise)
+  }
+
+  private fun popScene(testTag: String, ownerLiveBeforeAttach: Boolean, promise: Promise) {
     runOnUi(promise, "the example app has no activity") { activity ->
       val held = scene?.takeIf { it.tag == testTag }
         ?: return@runOnUi "no-scene|pushUnderFragment did not run for \"$testTag\""
@@ -617,10 +630,15 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
       held.owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
       val afterDestroy = compositionState(host)
       val popped = held.copy(container = newFragmentContainer(activity, held.frame))
-      attachToFragment(activity, popped)
-      scene = popped
+      attachToFragment(activity, popped, ownerLiveBeforeAttach)
+      val newOwner = scene!!.owner
+      val afterReattach =
+        "${compositionState(host)}|ownerState=${newOwner.lifecycle.currentState}"
+      if (!ownerLiveBeforeAttach) {
+        resume(newOwner)
+      }
       "beforeDestroy={$beforeDestroy} afterDestroy={$afterDestroy} " +
-        "afterReattach={${compositionState(host)}}"
+        "afterReattach={$afterReattach}"
     }
   }
 
@@ -716,13 +734,17 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
    * installing a live owner on the container. The host's own owner tag goes first: a control
    * composes under the container's owner the way one inside a fragment's view does.
    */
-  private fun attachToFragment(activity: android.app.Activity, target: Scene) {
+  private fun attachToFragment(
+    activity: android.app.Activity,
+    target: Scene,
+    ownerLiveBeforeAttach: Boolean = true
+  ) {
     val container = target.container
     val host = target.host
     val owner = ScreenOwner()
-    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    if (ownerLiveBeforeAttach) {
+      resume(owner)
+    }
     container.setViewTreeLifecycleOwner(owner)
     host.setViewTreeLifecycleOwner(null)
     (activity as? SavedStateRegistryOwner)?.let {
@@ -732,6 +754,12 @@ class NitroUiProbeModule(reactContext: ReactApplicationContext) :
     contentOf(activity).addView(container)
     layoutInContent(container, host)
     scene = target.copy(owner = owner)
+  }
+
+  private fun resume(owner: ScreenOwner) {
+    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+    owner.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
   }
 
   /** Lays the container and its one hosted child out now: React Native will not do it. */

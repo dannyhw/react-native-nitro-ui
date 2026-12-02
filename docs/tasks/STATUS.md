@@ -9,13 +9,15 @@ the task merges. Open follow-ups are in `FOLLOWUPS.md`.
 Name · ID · branch · pull request · next action.
 
 - Notes example app · EX1 · `task/EX1-notes-example` @ 877aa3b3 · no PR yet · rebase on main
-  for the navigation-bar fix, then walk both platforms.
+  after the Android pop fix lands, then one more round on the review's items.
 
 ## Recently merged
 
 Newest first: what changed for people using the library, then the task and its pull request. A
 pull request number is left out where the records do not carry one.
 
+- 12-02 Android: controls on a native-stack screen draw again after a real pop; the earlier fix
+  missed controls that re-attach before the screen's new owner is created (FIX45, #148).
 - 12-01 iOS: a `Menu`, `Picker`, `DatePicker` or `ButtonGroup` in a navigation-bar header item
   mounts, draws and opens there; it crashed the app on entering the bar (FIX41, #150, #145).
 - 12-01 Android `IconButton`: a `standard` or `outlined` button draws its glyph and ring in the

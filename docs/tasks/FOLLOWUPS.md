@@ -6,6 +6,10 @@ One line per test that went red and then green on the same tree: test name, date
 run time of the failed run, times seen. Copied from task reports at merge. The rules are in
 `.claude/skills/flake/SKILL.md`.
 
+- `NavigationBar.ios.harness.tsx`, the unit lost to "app bridge disconnected", 2026-12-01 and
+  2026-12-02, `harness:ios` on the notes-example task branch (both of its rounds), green on
+  `--rerun-failed`. Again on CI run 46879711736 (2026-12-02, `Harness (iOS)`, the file and its
+  in-job retry both lost the bridge, no crash report uploaded). Seen four times: needs a crash log.
 - `testRealInputPicker` (iOS), cycle 2's unmount armed before the menu opened did not land while
   the menu was up ("picker unmounted" read as ""), 2026-12-01, `real-input:ios` on a merge run
   started 23:56 UTC, green on `--rerun-failed`, seen once. Picker containment changed in the same
@@ -13,8 +17,10 @@ run time of the failed run, times seen. Copied from task reports at merge. The r
 - `testRealInputSearchField` (iOS), the email field never took keyboard focus after three real
   taps, 2026-12-01, `real-input:ios` on a merge run started 23:56 UTC, green on `--rerun-failed`,
   seen once.
-- `check` on a merge run, one tooling test red under load (median 60) and green on the next run,
-  2026-12-01 23:49 UTC, the failing test unnamed because the gate kept no log, seen once.
+- `check` on merge runs, one tooling test red per run and green on the next: 2026-12-01 23:49 UTC
+  under load (unnamed); 2026-12-02 12:11 and 12:13 UTC, `real-input-ios-held-frames.test.js`
+  "photographs the screen while a marker stands" (a `frame-*.png.part` left behind) and
+  `lease.test.js` "hands one stale lock to one stealer". Seen once each.
 - App crash in the worklets runtime (SIGSEGV) during the BottomSheet and Popover suites,
   2026-11-15, `harness:ios` on a merge run; again 2026-11-18 as `worklets::cleanupRuntimeAware`
   at teardown after `Popover.harness.tsx` on a task branch, green on `--rerun-failed`. Seen twice.

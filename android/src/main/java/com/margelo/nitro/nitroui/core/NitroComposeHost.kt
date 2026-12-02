@@ -413,9 +413,13 @@ abstract class NitroComposeHost<M : NitroUiModel>(
     compositionOwnerDestroyed = false
   }
 
-  /** Whether Compose would run a composition here at all: nothing lives under a dead owner. */
+  /**
+   * Whether Compose would run a composition here at all: nothing lives under a dead owner. An
+   * INITIALIZED owner counts: react-native-screens re-attaches a popped-to screen's views before
+   * its new fragment view's owner is created.
+   */
   private fun composesUnder(owner: LifecycleOwner?): Boolean =
-    owner == null || owner.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED)
+    owner == null || owner.lifecycle.currentState != Lifecycle.State.DESTROYED
 
   /** Read by the test harness. Only `drops` and `recycles` are per host, not process-wide. */
   internal fun lifetimeReport(): String =
