@@ -47,7 +47,7 @@ const screens = [
   },
   {
     slug: 'multi-line-editor',
-    name: 'Multi-line field in a fixed box',
+    name: 'Multi-line field filling a box',
     about: 'TextField multiline against RN TextInput, both flex: 1',
   },
 ];

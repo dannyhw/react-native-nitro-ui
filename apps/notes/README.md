@@ -39,8 +39,8 @@ them, are listed in
 [docs/examples/notes-findings.md](../../docs/examples/notes-findings.md).
 
 Platform conventions are the point, so they are not smoothed over: iOS gets large
-titles and the system's lifted-preview context menu, Android gets Material 3 with
-its own sheet, menu and dialog.
+titles on the folder and note lists and the system's lifted-preview context menu,
+Android gets Material 3 with its own sheet, menu and dialog.
 
 ## Repro screens
 

@@ -137,20 +137,25 @@ export default function NotesListScreen() {
         }}
       />
       <View style={styles.screen}>
-        <View style={styles.searchRow}>
-          <SearchField
-            value={query}
-            placeholder={isAll ? 'Search all notes' : `Search ${title}`}
-            autoCapitalize="none"
-            autoCorrect={false}
-            accessibilityLabel="Search notes"
-            onChangeText={setQuery}
-          />
-        </View>
+        {/* The large title on iOS is a translucent bar: only a scroll view with
+            automatic insets starts below it, so the search row scrolls with the list. */}
         <SectionList
           sections={sections}
           keyExtractor={(item) => String(item.id)}
           keyboardShouldPersistTaps="handled"
+          contentInsetAdjustmentBehavior="automatic"
+          ListHeaderComponent={
+            <View style={styles.searchRow}>
+              <SearchField
+                value={query}
+                placeholder={isAll ? 'Search all notes' : `Search ${title}`}
+                autoCapitalize="none"
+                autoCorrect={false}
+                accessibilityLabel="Search notes"
+                onChangeText={setQuery}
+              />
+            </View>
+          }
           renderItem={({ item }) => (
             <NoteRow note={item} onOpen={openNote} onSelect={onRowSelect} />
           )}

@@ -3,9 +3,9 @@
 Found while building `apps/notes`. One entry per defect: what it is, the smallest repro, expected
 against actual, and why it belongs to the library rather than to the app. Each repro is also a
 screen under `apps/notes/app/repro/<slug>.tsx`, reachable from the flask button on the Folders
-screen in a development build. Screenshots stay local and are not committed. Five are filed, two
-of them fixed on `main` and marked as such; the rest is what was ruled out here, so the next person
-does not repeat it.
+screen in a development build. Screenshots stay local and are not committed. Five are filed, three
+of them fixed on `main` and marked as such, and one is new; the rest is what was ruled out here, so
+the next person does not repeat it.
 
 ## 1. A `Menu` used as a header button crashes the app on iOS
 
@@ -65,6 +65,7 @@ round trip.
 - **Platform:** Android
 - **Kind:** bug
 - **Filed:** [#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)
+- **Fixed:** on `main`, by the native-stack pop fix
 
 **Repro.** `apps/notes/app/repro/frozen-a.tsx`: two React Native `Text` lines, a `SearchField`,
 three `ListItem` rows, then a link to a second screen. Push the second screen and pop back.
@@ -93,14 +94,20 @@ owner it composed under and drops a composition whose owner died
 (`…/NitroComposeHost.kt:398`), which lets the next attach compose the control's current props from
 scratch.
 
-**Retest on `main`.** #151 is in this tree and in the installed build — its Kotlin classes are in
-the APK — and the repro screen still comes back blank: the two React Native `Text` lines and the
-app bar draw, and the `SearchField` and the three `ListItem` rows are missing from the pixels and
-from the accessibility tree, with the space they held empty. The everyday path does the same:
-Folders → a folder → open a note → back leaves the rows, the search field and the bar's Sort and
-New note buttons gone while the app's own "Pinned" and "Notes" headings are still there. One pop
-back to the Folders screen did draw its rows, so #151 changed something here; the screen a note
-returns to is still blank.
+**Why the first fix was not enough.** The dispose on re-attach only ran when the new owner was at
+least `CREATED`. On a real react-native-screens pop the views re-attach while the new fragment
+view's owner is still `INITIALIZED`, so the dead composition was kept every time, while the
+harness fixture moved its owner to `RESUMED` before attaching and so passed. The host now rebuilds
+under any owner that is not `DESTROYED`
+(`android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt:422`), and the fixture
+attaches in the real order.
+
+**Verified on `main`.** Fixed by the pop fix ([#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)
+closed). On a clean build of this tree, `frozen-a` comes back with its `SearchField` and all three
+rows in the pixels and in the accessibility tree. In the app, Folders → Personal → a note → back
+returns the list with its search field, every row and the bar's Sort and New note buttons, and a
+further back returns the Folders screen with every folder row; folders opened and closed in turn
+stay whole, in light and dark.
 
 ## 3. No way to focus a field when it appears
 
@@ -166,6 +173,28 @@ cache belongs to the scheme it was built for now
 `Menu` and both `IconButton`s in the night scheme's ink, readable against the dark bar, and the
 same buttons in the app's own screens match them.
 
+## 6. A multi-line `TextField` taller than its text centres it (iOS)
+
+- **Component:** `TextField` (`multiline`)
+- **Platform:** iOS
+- **Kind:** bug, or an undocumented platform difference
+- **Filed:** not yet
+
+**Repro.** `apps/notes/app/repro/multi-line-editor.tsx`: a `multiline` `TextField` with two lines
+of text and `flex: 1`, above a React Native `TextInput multiline` with the same text and style.
+
+**Expected.** The text starts at the top of the box, as a notes editor needs, and as the
+component doc's "Grows with its text" suggests (`docs/components/text-field.md:31`).
+**Actual.** On iOS the two lines sit in the vertical middle of the box, while React Native's
+`TextInput` in the same layout starts at the top. The app's editor shows the same: a short note
+opens with its text half way down the screen. On Android the `TextField` starts at the top — but
+there it also draws flush with the box's left edge, ignoring the style's `paddingHorizontal: 16`
+that iOS applies. (React Native's own Android `TextInput` centres vertically by default, so the
+platforms are mirrored.)
+
+**Why it is nitro-ui.** Only the control differs between the two boxes: same parent, same style,
+same text. The app sets no alignment, and the component has no prop for one.
+
 ## Not library defects
 
 These cost the app time and are recorded so nobody re-investigates them here.
@@ -193,7 +222,16 @@ These cost the app time and are recorded so nobody re-investigates them here.
   the label once, and a reader that also walks the children hears the title and preview a second
   time. An app's label that repeats its own slots is the half worth removing, so the notes row no
   longer passes one.
-- **Development client overlay:**- **Development client overlay:** the Expo development client's floating tools button sits over the
+- **iOS, content under the app bar:** the app's layout, not the library's. With a large title,
+  the native stack makes the bar translucent and gives the screen no top inset on iOS 26 and
+  later; the content is expected to scroll under the bar through a scroll view with
+  `contentInsetAdjustmentBehavior="automatic"`, and React Native's scroll views default to
+  `never`. The notes list set neither, so its fixed search row drew under the status bar and its
+  rows under the bar — and plain React Native `Text` on a repro screen did the same, so no
+  nitro-ui code placed it. `Form` screens were never affected because SwiftUI's `List` takes the
+  safe area itself. The notes list now puts the search row in the `SectionList`'s header, sets the
+  automatic inset on it, and keeps its large title.
+- **Development client overlay:** the Expo development client's floating tools button sits over the
   right end of the app bar and swallows header taps. The app indents its own header buttons by
   `paddingEnd: __DEV__ ? 60 : 0` (`apps/notes/src/theme.ts`).
 
@@ -201,15 +239,6 @@ These cost the app time and are recorded so nobody re-investigates them here.
 
 Things that looked like defects and were not pinned down. Each needs one focused session.
 
-- iOS lays a screen's own content above the app bar. On the notes list the search row drew under
-  the status bar and the bar drew over the rows; on the editor the body started far below the top
-  of its own box. It is iOS-only — the same screens on Android are inset correctly — and it is not
-  the large title, because the notes list reads correctly under a plain bar and still starts at the
-  top of the screen
-  (`headerLargeTitle: false` for that screen in `apps/notes/app/_layout.tsx`). Only screens whose
-  whole content is a scrolling `Form` are inset, so the app's `SafeAreaProvider`, the stack's
-  content inset and a plain `flex: 1` root need one session each before this is anyone's defect.
-  The notes list keeps the plain bar for now, which is what made it readable enough to walk.
-- `apps/notes/app/repro/context-menu-in-list.tsx`, `context-menu-in-form.tsx` and
-  `multi-line-editor.tsx` exist as probes and were not exercised. Long-press rows with a
-  `ContextMenu` work on Android in the real screens (Pin / Move / Delete all reach their actions).
+- `apps/notes/app/repro/context-menu-in-list.tsx` and `context-menu-in-form.tsx` exist as probes
+  and were not exercised. Long-press rows with a `ContextMenu` work on Android in the real screens
+  (Pin / Move / Delete all reach their actions).

@@ -33,12 +33,7 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="index" options={{ title: 'Notes' }} />
-            {/* A large title insets only the list, so the fixed search row above it
-                would sit under the bar and the status bar. */}
-            <Stack.Screen
-              name="notes/[folderId]"
-              options={{ title: '', headerLargeTitle: false }}
-            />
+            <Stack.Screen name="notes/[folderId]" options={{ title: '' }} />
             <Stack.Screen
               name="editor/[noteId]"
               options={{ headerLargeTitle: false }}

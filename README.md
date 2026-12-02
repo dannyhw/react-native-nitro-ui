@@ -1435,11 +1435,9 @@ What it shows today, from a run of the app on each platform:
   search field and the sort menu in its title bar, and the editor all work in
   light and dark. A menu in a title bar used to close the app; that is fixed on
   `main` ([#145](https://github.com/dannyhw/react-native-nitro-ui/issues/145)).
-- On Android every screen works while you are on it — the folders, the notes with
-  search and sort, the editor, the sheet, the confirmation. A screen you come back
-  to loses everything the library draws: the section headings stay, and the rows,
-  the search field and the app-bar buttons are gone and do not come back, so
-  continuing means restarting the app
+- On Android every screen works in light and dark — the folders, the notes with
+  search and sort, the editor, the sheet, the confirmation — and a screen you go
+  back to comes back whole. That used to need a restart; it is fixed on `main`
   ([#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)).
 
 It lives in this repository and resolves the library from `src/`, so running it
