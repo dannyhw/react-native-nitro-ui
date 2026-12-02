@@ -178,7 +178,7 @@ same buttons in the app's own screens match them.
 - **Component:** `TextField` (`multiline`)
 - **Platform:** iOS
 - **Kind:** bug, or an undocumented platform difference
-- **Filed:** not yet
+- **Filed:** [#156](https://github.com/dannyhw/react-native-nitro-ui/issues/156)
 
 **Repro.** `apps/notes/app/repro/multi-line-editor.tsx`: a `multiline` `TextField` with two lines
 of text and `flex: 1`, above a React Native `TextInput multiline` with the same text and style.
