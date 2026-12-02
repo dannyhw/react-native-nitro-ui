@@ -142,3 +142,23 @@ Gates:
 | `harness:android` | **PASS** | 693 tests / 34 suites + isolated 6 tests / 3 suites | `2bf55eadb794` (harness:android digest) | 18 m 57 s | start 4.9 / med 6.4 / max 12.6 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |
+
+## Fix round 3
+
+Rebased on `main` (`bc69ac2`, with the Android pop fix); no conflicts. Both notes apps were rebuilt
+from a clean `expo prebuild` after the rebase.
+
+- **Must 1** the doubled overlay bullet is one bullet.
+- **Must 2** the iOS overlap moves to "Not library defects" with its cause. The notes list puts its
+  search row in the `SectionList` header with `contentInsetAdjustmentBehavior="automatic"`, and
+  keeps its large title: the title, search field and rows lay out correctly in both appearances.
+  A plain bar does not help on iOS 27 either, so the multi-line repro uses the same inset.
+- **Must 3 / #148** finding 2 records why the first fix missed, and that the pop fix holds: on
+  Android, `frozen-a`, a note opened and closed, and folders back and forth all return whole, in
+  light and dark. The README drops the restart caveat.
+- **New finding 6** a multi-line `TextField` with `flex: 1` centres short text on iOS, where RN's
+  `TextInput` starts at the top; Android top-aligns but ignores the style's horizontal padding.
+- **Round-2 leftovers** iOS long-press menu, move sheet and delete dialog work; Android light shots
+  retaken.
+
+Screenshots: `/tmp/claude-501/…/scratchpad/shots/` (local).
