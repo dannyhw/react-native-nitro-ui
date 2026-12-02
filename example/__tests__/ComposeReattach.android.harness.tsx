@@ -59,6 +59,8 @@ type ProbeModule = {
   fragmentInk(colorArgb: number, tolerance: number): Promise<Ink>;
   pushUnderFragment(testTag: string): Promise<string>;
   popToNewFragment(testTag: string): Promise<string>;
+  /** The pop in react-native-screens' order: the new owner is INITIALIZED at re-attach. */
+  popToUncreatedFragment(testTag: string): Promise<string>;
   leaveFragment(testTag: string): Promise<string>;
 };
 
@@ -118,9 +120,12 @@ function expectDrawn(what: string, ink: Ink, atLeast: number): void {
  * The ink counts are the answer to "did it come back": the container that holds the control now
  * is the control's own box, and a control whose composition died paints nothing there.
  */
+type Pop = 'live owner' | 'uncreated owner';
+
 async function popBackToTheControl(
   testId: string,
-  renderControl: () => ReactElement
+  renderControl: () => ReactElement,
+  pop: Pop = 'live owner'
 ): Promise<void> {
   const inkModule = await probeModule();
   const { unmount } = await render(renderControl());
@@ -149,8 +154,17 @@ async function popBackToTheControl(
 
     // Uncover it: the owner the composition belongs to is destroyed while the control is
     // detached, and the same view re-attaches under a new one.
-    const popped = await inkModule.popToNewFragment(testId);
-    console.log(`popToNewFragment: ${popped}`);
+    const popped =
+      pop === 'live owner'
+        ? await inkModule.popToNewFragment(testId)
+        : await inkModule.popToUncreatedFragment(testId);
+    console.log(`${pop} pop: ${popped}`);
+    if (pop === 'uncreated owner') {
+      expect(
+        popped,
+        'the host must re-attach before its new owner is created, as on a real pop'
+      ).toMatch(/afterReattach=\{[^}]*ownerState=INITIALIZED\}/);
+    }
     // The fixture has to reach the broken state, or a green below would prove nothing: the
     // view must still be holding a composition that its owner's death has already disposed.
     expect(
@@ -204,5 +218,36 @@ describe('ComposeReattach', () => {
         </Host>
       </View>
     ));
+  });
+
+  it('draws a control again when it re-attaches before its new owner is created', async () => {
+    await popBackToTheControl(
+      'pop-uncreated-button',
+      () => (
+        <View style={{ padding: 24 }}>
+          <Button
+            title="Save"
+            variant="filled"
+            tintColor={TINT_CSS}
+            testID="pop-uncreated-button"
+          />
+        </View>
+      ),
+      'uncreated owner'
+    );
+  });
+
+  it('draws a Host group again when it re-attaches before its new owner is created', async () => {
+    await popBackToTheControl(
+      'pop-uncreated-host',
+      () => (
+        <View style={{ padding: 24 }}>
+          <Host testID="pop-uncreated-host" style={{ width: 320 }}>
+            <Button title="Save" variant="filled" tintColor={TINT_CSS} />
+          </Host>
+        </View>
+      ),
+      'uncreated owner'
+    );
   });
 });
