@@ -3,7 +3,7 @@ import { Button as RNButton, TextInput, View } from 'react-native';
 import { TextField, type TextFieldHandle } from 'react-native-nitro-ui';
 
 import { DevOnly, ReproNote } from '../../src/dev-only';
-import { styles } from '../../src/theme';
+import { styles, useColors } from '../../src/theme';
 
 /**
  * A notes app opens an empty note with the caret already in the field. React
@@ -13,6 +13,7 @@ import { styles } from '../../src/theme';
 export default function TextFieldAutoFocusRepro() {
   const [field, setField] = useState<TextFieldHandle | null>(null);
   const asked = useRef(false);
+  const colors = useColors();
 
   useEffect(() => {
     if (field == null || asked.current) return;
@@ -30,7 +31,7 @@ export default function TextFieldAutoFocusRepro() {
         <TextInput
           autoFocus
           placeholder="React Native"
-          style={{ borderWidth: 1, padding: 8 }}
+          style={[{ borderWidth: 1, padding: 8 }, { color: colors.text }]}
         />
         <ReproNote>
           nitro-ui TextField, focused by an effect 150 ms after mount — no

@@ -2,7 +2,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { ListItem } from 'react-native-nitro-ui';
 
 import { DevOnly, ReproNote } from '../../src/dev-only';
-import { styles } from '../../src/theme';
+import { styles, useColors } from '../../src/theme';
 
 const LONG =
   'Olive oil, rye flour, coffee, lemons, feta, the good butter, and a bag of the ' +
@@ -13,6 +13,7 @@ const LONG =
  * truncates, so the same text in a React Native `Text` says more.
  */
 export default function ListItemRowHeightRepro() {
+  const colors = useColors();
   return (
     <DevOnly>
       <ScrollView>
@@ -26,7 +27,9 @@ export default function ListItemRowHeightRepro() {
           <ReproNote>
             The same text in a React Native Text, three lines, same width.
           </ReproNote>
-          <Text numberOfLines={3}>{LONG}</Text>
+          <Text numberOfLines={3} style={{ color: colors.text }}>
+            {LONG}
+          </Text>
         </View>
       </ScrollView>
     </DevOnly>

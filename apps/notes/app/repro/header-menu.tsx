@@ -15,8 +15,9 @@ const group: MenuGroup = {
 const headerRight = <Menu title="Sort" variant="text" group={group} />;
 
 /**
- * The smallest thing that crashes: one `Menu`, and nothing else nitro-ui on the
- * screen, used as `headerRight` of a screen that was pushed onto the stack.
+ * One `Menu`, and nothing else nitro-ui on the screen, used as `headerRight` of
+ * a screen that was pushed onto the stack: the smallest form of a report about a
+ * control in an app bar.
  */
 export default function HeaderMenuRepro() {
   return (

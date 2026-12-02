@@ -2,7 +2,7 @@ import { Text, TextInput, View } from 'react-native';
 import { TextField } from 'react-native-nitro-ui';
 
 import { DevOnly, ReproNote } from '../../src/dev-only';
-import { styles } from '../../src/theme';
+import { styles, useColors } from '../../src/theme';
 
 const LONG = 'Line one\n'.repeat(40);
 
@@ -12,6 +12,7 @@ const LONG = 'Line one\n'.repeat(40);
  * at the box rather than push the row off the screen.
  */
 export default function MultiLineEditorRepro() {
+  const colors = useColors();
   return (
     <DevOnly>
       <View style={styles.reproBody}>
@@ -27,11 +28,11 @@ export default function MultiLineEditorRepro() {
         <TextInput
           defaultValue={LONG}
           multiline
-          style={{ height: 80, borderWidth: 1 }}
+          style={[{ height: 80, borderWidth: 1 }, { color: colors.text }]}
         />
       </View>
       <View style={{ height: 44, borderWidth: 1, justifyContent: 'center' }}>
-        <Text style={{ paddingHorizontal: 16 }}>
+        <Text style={[{ paddingHorizontal: 16 }, { color: colors.text }]}>
           the row that must stay visible
         </Text>
       </View>
