@@ -1,0 +1,27 @@
+{
+  // The app is typechecked inside the repository's own program (the root
+  // `tsconfig.json` includes `apps/notes`), where the `react-native-nitro-ui`
+  // mapping and the strict flags live. This file gives an editor, and
+  // `expo start`, the same view on its own.
+  "extends": "expo/tsconfig.base",
+  "include": ["**/*.ts", "**/*.tsx", "../../src/**/*.ts", "../../src/**/*.tsx"],
+  "exclude": ["node_modules", "../../node_modules", "ios", "android", ".expo"],
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "verbatimModuleSyntax": true,
+    "jsx": "react-jsx",
+    "lib": ["ESNext"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext",
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "react-native-nitro-ui": ["../../src/index.ts"]
+    }
+  }
+}

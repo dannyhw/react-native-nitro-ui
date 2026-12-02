@@ -37,7 +37,7 @@ runs:
         path: node_modules
         # bun.lock records a patchedDependencies *path*, not its contents, so
         # the patch files must be part of the key as well.
-        key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}-${{ hashFiles('package.json', 'example/package.json', 'patches/**') }}
+        key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}-${{ hashFiles('package.json', 'example/package.json', 'apps/*/package.json', 'patches/**') }}
 
     - name: Install dependencies
       if: steps.bun-cache.outputs.cache-hit != 'true'

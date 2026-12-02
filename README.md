@@ -1421,6 +1421,39 @@ const styles = StyleSheet.create({
 });
 ```
 
+## Examples
+
+`apps/notes` is a real notes app built with this library: folders with counts, a
+notes list with pinned rows, live search, a sort menu, a long-press menu on each
+row, a multi-line editor that saves as you type, and a move-to-folder sheet.
+Every control in it is the library's, so it is the shortest way to see the library
+doing ordinary work, in light and dark appearance.
+
+What it shows today, from a run of the app on each platform:
+
+- On iOS the app is no longer stuck on the Folders screen: the notes list, its
+  search field and the sort menu in its title bar, and the editor all work in
+  light and dark. A menu in a title bar used to close the app; that is fixed on
+  `main` ([#145](https://github.com/dannyhw/react-native-nitro-ui/issues/145)).
+- On Android every screen works in light and dark — the folders, the notes with
+  search and sort, the editor, the sheet, the confirmation — and a screen you go
+  back to comes back whole. That used to need a restart; it is fixed on `main`
+  ([#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)).
+
+It lives in this repository and resolves the library from `src/`, so running it
+runs whatever is checked out. It needs a development build, as any app using the
+library does:
+
+```sh
+git clone https://github.com/dannyhw/react-native-nitro-ui.git
+cd react-native-nitro-ui
+bun install
+bun run --cwd apps/notes ios       # or: … android
+```
+
+[apps/notes/README.md](apps/notes/README.md) covers the screens, the seeded data
+and the development-only repro screens the app also carries.
+
 ## Android theme
 
 Android controls are drawn with **Material 3 Expressive**, Android's design
