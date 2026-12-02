@@ -39,7 +39,7 @@ as both platforms.
 
 ## Gates
 
-The generated table is the one in fix round 1 below. What round one did, written straight:
+The generated table is the one in the latest fix round below. What round one did, written straight:
 
 `check` reached `test:tooling` with every earlier step green — 272 tests over 28 suites,
 `test:native` included — and went red there on
@@ -133,16 +133,6 @@ iOS draws a screen's own content above the app bar, `Form` screens excepted; one
 notes list readable enough to walk, and the cause is recorded under Unconfirmed rather than guessed
 at. Screenshots, both appearances on both devices: `/tmp/ex1r2/shots/`.
 
-Gates:
-
-| Gate | Result | Counts | Code tree | Duration | Load |
-| --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2311 tests / 108 suites | `2bf55eadb794` | 1 m 08 s | start 74.4 / med 61.7 / max 74.4 |
-| `harness:ios` | **PASS** (completed: 1 of 33 units re-run, attempt 1) | 8 tests / 1 suites | `2bf55eadb794` (harness:ios digest) | 18.4 s + full run 17 m 08 s | start 5.9 / med 6.9 / max 6.9 |
-| `harness:android` | **PASS** | 693 tests / 34 suites + isolated 6 tests / 3 suites | `2bf55eadb794` (harness:android digest) | 18 m 57 s | start 4.9 / med 6.4 / max 12.6 |
-| `real-input:ios` | missing | — | — | — | — |
-| `real-input:android` | missing | — | — | — | — |
-
 ## Fix round 3
 
 Rebased on `main` (`bc69ac2`, with the Android pop fix); no conflicts. Both notes apps were rebuilt
@@ -162,3 +152,13 @@ from a clean `expo prebuild` after the rebase.
   retaken.
 
 Screenshots: `/tmp/claude-501/…/scratchpad/shots/` (local).
+
+Gates:
+
+| Gate | Result | Counts | Code tree | Duration | Load |
+| --- | --- | --- | --- | --- | --- |
+| `check` | **PASS** | 2311 tests / 108 suites | `2b1217336fb4` | 1 m 12 s | start 5.3 / med 38.0 / max 57.9 |
+| `harness:ios` | **PASS** | 638 tests / 33 suites + isolated 6 tests / 3 suites | `2b1217336fb4` (harness:ios digest) | 14 m 60 s | start 18.3 / med 6.5 / max 21.3 |
+| `harness:android` | **PASS** | 695 tests / 34 suites + isolated 6 tests / 3 suites | `2b1217336fb4` (harness:android digest) | 19 m 03 s | start 8.9 / med 5.9 / max 21.3 |
+| `real-input:ios` | missing | — | — | — | — |
+| `real-input:android` | missing | — | — | — | — |
