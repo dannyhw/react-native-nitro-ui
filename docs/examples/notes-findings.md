@@ -3,8 +3,9 @@
 Found while building `apps/notes`. One entry per defect: what it is, the smallest repro, expected
 against actual, and why it belongs to the library rather than to the app. Each repro is also a
 screen under `apps/notes/app/repro/<slug>.tsx`, reachable from the flask button on the Folders
-screen in a development build. Screenshots stay local and are not committed. The first four are
-filed; the rest is what was ruled out here, so the next person does not repeat it.
+screen in a development build. Screenshots stay local and are not committed. Five are filed, three
+of them fixed on `main` and marked as such; the rest is what was ruled out here, so the next person
+does not repeat it.
 
 ## 1. A `Menu` used as a header button crashes the app on iOS
 
@@ -12,6 +13,7 @@ filed; the rest is what was ruled out here, so the next person does not repeat i
 - **Platform:** iOS
 - **Kind:** bug (crash)
 - **Filed:** [#145](https://github.com/dannyhw/react-native-nitro-ui/issues/145)
+- **Fixed:** [#150](https://github.com/dannyhw/react-native-nitro-ui/pull/150), on `main`
 
 **Repro.** `apps/notes/app/repro/header-menu.tsx` — one `Menu` and nothing else on the screen:
 
@@ -30,18 +32,25 @@ not about pushing. The app bar is what matters.
 inside `NitroSwiftUIHost.attachToContainerIfNeeded()` called from `didMoveToWindow()`
 (`ios/core/NitroSwiftUIHost.swift:167`). Three crash reports, same first frames.
 
-**Why it is nitro-ui.** Every frame above UIKit is the library's: the host runs
-`parent.addChild(hostingController)` from `didMoveToWindow`
-(`ios/core/NitroSwiftUIHost.swift:472`), which is while UIKit is still moving the view hierarchy —
-the crash log's own frames are `_didMoveFromWindow:toWindow:` inside `_postMovedFromSuperview:`.
-In the same build, the same `Menu` in the **body** of the same pushed screen works
+**Why it is nitro-ui.** Every frame above UIKit is the library's: the host asked for view
+controller containment from `didMoveToWindow` (`ios/core/NitroSwiftUIHost.swift:167`), which is
+while UIKit is still moving the view hierarchy — the crash log's own frames are
+`_didMoveFromWindow:toWindow:` inside `_postMovedFromSuperview:`. In the same build, the same
+`Menu` in the **body** of the same pushed screen works
 (`apps/notes/app/repro/body-menu.tsx`), a `Menu` with no app styling behaves the same as one with
 it, and React Native's own `Pressable` in the same `headerRight` is fine. `headerLargeTitle: false`
 does not change it, and neither does mounting the control later: wrapping the app bar's `Menu` so
 it is added 250 ms, then 700 ms, after the screen arrives still crashed on the same frames. The
-crash is in the app bar's own hosting path, not a race with the transition. The example app cannot
-show a sort or more menu in any app bar on iOS because of this, which is the reason its list and
-editor screens are missing from iOS.
+crash is in the app bar's own hosting path, not a race with the transition. The example app could
+not show a sort or more menu in any app bar on iOS because of it.
+
+**Cause, and what the fix does.** A control in a bar item sits in the navigation controller's own
+view tree, and `addChild` is accepted only under the controller that owns the host's view. The
+host's walk up the responder chain stopped at the first controller that was neither a navigation nor
+a tab controller — the app's root controller — and UIKit refuses a child whose view belongs to
+another controller. Containment now names the nearest controller whose view holds the host
+(`ios/core/NitroSwiftUIHost.swift:519`), and takes no parent at all where a controller holds its
+content through its children, since adopting a bar item there would read as a push.
 
 ## 2. A screen comes back with its controls blank (Android)
 
@@ -49,6 +58,7 @@ editor screens are missing from iOS.
 - **Platform:** Android
 - **Kind:** bug
 - **Filed:** [#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)
+- **Fixed:** [#151](https://github.com/dannyhw/react-native-nitro-ui/pull/151), on `main`
 
 **Repro.** `apps/notes/app/repro/frozen-a.tsx`: two React Native `Text` lines, a `SearchField`,
 three `ListItem` rows, then a link to a second screen. Push the second screen and pop back.
@@ -63,11 +73,19 @@ is the everyday path in a notes app.
 **Why it is nitro-ui.** It is not React Native losing the screen: plain `Text` in the same view
 tree survives the same pop in the same screenshot. It is not `freezeOnBlur` either — the app set
 `freezeOnBlur: false` on the stack and it made no difference, so the app dropped that again. The
-host keeps its composition across a detach/attach cycle: `armCompositionStrategy`
-(`android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt:341`) arms a strategy
-that disposes with the lifecycle owner rather than on detach, and `onDetachedFromWindow`
-(`android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt:463`) only re-applies the
-hosted-draw flag; the cause inside the host was not identified.
+host keeps its composition across a detach/attach cycle on purpose
+(`android/src/main/java/com/margelo/nitro/nitroui/core/NitroComposeHost.kt:359`), and
+`onDetachedFromWindow` (`…/NitroComposeHost.kt:517`) only re-applies the hosted-draw flag, so
+nothing on the detach path explained the blank screen.
+
+**Cause, and what the fix does.** The composition strategy is `DisposeOnLifecycleDestroyed`, and
+the lifecycle owner a screen's views are composed under is react-native-screens' fragment, not the
+activity. That fragment is destroyed while the screen is in the background, which disposes the
+composition behind the host's back, while `AbstractComposeView` keeps holding the disposed one —
+so the screen that comes back has a host, a frame and nothing to draw. The host now watches the
+owner it composed under and drops a composition whose owner died
+(`…/NitroComposeHost.kt:398`), which lets the next attach compose the control's current props from
+scratch.
 
 ## 3. No way to focus a field when it appears
 
@@ -101,6 +119,34 @@ lines; the item stays on one and truncates.
 **Actual.** Each slot is a single line. A notes list therefore shows one line of each note's body —
 notes apps show two or three, which is the whole point of the row.
 
+## 5. An app-bar `IconButton` paints its glyph with the light palette (Android)
+
+- **Component:** `IconButton` (`standard`, `outlined`)
+- **Platform:** Android
+- **Kind:** bug
+- **Filed:** [#153](https://github.com/dannyhw/react-native-nitro-ui/issues/153)
+- **Fixed:** [#154](https://github.com/dannyhw/react-native-nitro-ui/pull/154), on `main`
+
+**Repro.** `nitrouinotes://repro/header-controls`: a `Menu` and two `IconButton`s in the app bar of
+a screen of their own, beside a React Native `Pressable`.
+
+**Expected.** In night mode the bar's buttons draw in the night scheme's icon colour, like the same
+control anywhere else.
+**Actual.** They drew dark grey on the dark bar and were close to unreadable, while the same
+`IconButton` artwork in the body of the same screen was light — a list row's leading icon next to
+the bar's buttons, in one screenshot.
+
+**Why it is nitro-ui.** The glyph is the library's artwork and the library tints it: a cached vector
+keeps the tint of the first theme that parsed it, so it is always tinted by the control
+(`android/src/main/java/com/margelo/nitro/nitroui/core/NitroUiIcons.kt:11-13`). The colour is
+therefore the control's own Compose theme's, and the app passes no colour to these buttons.
+
+**Cause, and what the fix does.** The press-colour sets for `standard` and `outlined` were cached
+process-wide against the variant alone, so whichever scheme built one first — the light palette,
+on those screens — answered for every later button, including one under the night scheme. The
+cache belongs to the scheme it was built for now
+(`android/src/main/java/com/margelo/nitro/nitroui/HybridNitroUiIconButton.kt:319`).
+
 ## Not library defects
 
 These cost the app time and are recorded so nobody re-investigates them here.
@@ -129,14 +175,6 @@ These cost the app time and are recorded so nobody re-investigates them here.
 
 Things that looked like defects and were not pinned down. Each needs one focused session.
 
-- **Android, night mode: a control in the app bar paints the light palette.** On every screen the
-  app bar's own icon buttons (New folder, Sort's glyph, compose) draw dark grey on the dark bar and
-  are close to unreadable, while the same `IconButton` artwork in the body of the same screen is
-  light — see a list row's leading icon beside the bar's buttons in one screenshot. The library
-  tints every glyph itself (`android/src/main/java/com/margelo/nitro/nitroui/core/NitroUiIcons.kt:13-14`),
-  so the colour is the control's own Compose theme's, not the drawable's: what differs between the
-  app bar's host and the body's was not pinned down. `nitrouinotes://repro/header-controls` shows
-  the bar's buttons next to a React Native one, in both appearances.
 - `ListItem`'s accessibility label on Android reads its slots twice: the notes list row reports
   `"Groceries, Olive oil, rye flour, coffee, lemons, feta, Groceries, 43m, Olive oil, …"`. It may
   be the reading tool concatenating the row's descendants rather than the row claiming a doubled
