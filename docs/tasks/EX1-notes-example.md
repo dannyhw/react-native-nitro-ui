@@ -101,3 +101,24 @@ colour; the "Unconfirmed" app-bar entry). Scope:
 
 Proof: screenshots of each screen in both appearances on both platforms (local only, listed by
 path in the report); `check` green; `need --for review` prints nothing missing. Budget 4 h.
+
+## Fix round 3 (extra round, approved by the owner)
+
+Main now also carries the Android pop fix (#148 closed again). Scope, from `docs/tasks/EX1.review-2.md`:
+
+1. Rebase on `refs/heads/main`; STATUS/FOLLOWUPS conflicts take main's text.
+2. The review's three Must items: the doubled "Development client overlay" bullet; the iOS
+   content-under-the-bar entry moves to "Not library defects" with its cause (no
+   `contentInsetAdjustmentBehavior="automatic"` on the list under a large-title header) and the
+   app gets that real fix (search row in the list header, large title back) instead of the plain
+   bar; the #148 retest text states it is fixed on main by the pop fix, with what the walk shows.
+3. A new finding, with its repro screen (`apps/notes/app/repro/multi-line-editor.tsx`): on iOS a
+   multi-line `TextField` with `flex: 1` centres its text vertically; on Android it starts at the
+   top. Confirm against a plain RN `TextInput multiline` in the same layout.
+4. Walk Android on the fix: a note opened and closed, folders back and forth, both appearances.
+   The README drops the "restart after going back" caveat if the walk shows it is gone. Finish the
+   uncovered items from round 2 if the budget allows: iOS long-press/sheet/delete on the notes
+   list, and the three Android light retakes.
+
+Proof: screenshots per screen and appearance (local paths in the report); `check` green;
+`need --for review` prints nothing missing. Budget 3 h.
