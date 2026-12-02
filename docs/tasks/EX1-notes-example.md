@@ -77,3 +77,27 @@ later) in this monorepo, kept working, and used to find nitro-ui defects that re
   step's includes) show how a workspace app consumes the library from source.
 - `.github/workflows/ci.yml` `build-android` is the pattern for the new job.
 - `README.md` "Usage" and `docs/components/*.md` for each component's API.
+
+## Fix round 2 (last round)
+
+Main now carries the fixes for findings 1 (#145, iOS header `Menu` crash), 2 (#148, Android
+controls blank on return) and the Android app-bar icons in night mode (#153, IconButton content
+colour; the "Unconfirmed" app-bar entry). Scope:
+
+1. Rebase on `main` (use `refs/heads/main`). Resolve conflicts in `docs/tasks/STATUS.md` and
+   `FOLLOWUPS.md` by taking main's text; this branch adds nothing to them.
+2. Walk the app on both platforms, light and dark: folders list, a folder's notes, compose, edit,
+   pin/unpin, move, delete, search, sort menu, header buttons, back navigation. With the iOS crash
+   fixed, iOS gets its first full walk. Fix whatever is the app's own fault, including any text or
+   surface that is unreadable in dark mode (body text on the compose/editor and repro screens drew
+   dark on dark in round one's shots).
+3. Update `docs/examples/notes-findings.md`: findings 1 and 2 and the app-bar entry say fixed on
+   main with the pull request (#150, #151, #154) and what the walk showed; remove any workaround the
+   app kept for them. Anything new the walk finds is a finding entry as before, with a repro screen.
+   Settle the `ListItem` double-label entry with a raw `uiautomator dump` (file it as confirmed or
+   drop it).
+4. The README section says what the app does on each platform now, from the walk; no "needs a
+   restart" or "dies" claims that are no longer true.
+
+Proof: screenshots of each screen in both appearances on both platforms (local only, listed by
+path in the report); `check` green; `need --for review` prints nothing missing. Budget 4 h.
