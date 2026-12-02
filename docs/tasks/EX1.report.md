@@ -110,13 +110,35 @@ stray `/tmp/x` is gone.
   device showed — Android needs a restart after any return, iOS dies opening a folder.
 
 Both appearances walked on `emulator-5574` and `nitro-ui A`; screenshots under `/tmp/ex1-shots/`.
-`harness:ios` was red until the simulator was set back from dark — the harness reads the default appearance.
+`harness:ios` was red until the simulator was set back from dark — the harness reads the default
+appearance. Round one's three gates went green on tree `8b1e84209d25`; the ledger table at the end
+of this report is the one this round generated.
+
+## Fix round 2
+
+Rebased on `main` (`44abb67`); `STATUS.md` and `FOLLOWUPS.md` took main's text.
+
+For the first time iOS reaches the notes list: it pushes with its sort `Menu` in the bar, the menu
+opens, and a note opens in the editor — #150 holds. The night-mode app-bar ink holds too (#154), on
+the repro screen and inside the app. **Finding 2 does not hold**: on #151 the `frozen-a` repro still
+comes back with its `SearchField` and rows missing from the pixels and from the accessibility tree,
+and so does Folders → a folder → a note → back. The findings doc keeps #148 open and the README
+still says Android needs a restart.
+
+The app's own faults: a raw `uiautomator dump` closed the `ListItem` double-label entry — a row's
+`content-desc` was the label the app itself passed, so that prop is gone — and the editor's header
+menu now takes the development-overlay indent too.
+
+iOS draws a screen's own content above the app bar, `Form` screens excepted; one app change made the
+notes list readable enough to walk, and the cause is recorded under Unconfirmed rather than guessed
+at. Screenshots, both appearances on both devices: `/tmp/ex1r2/shots/`.
+
 Gates:
 
 | Gate | Result | Counts | Code tree | Duration | Load |
 | --- | --- | --- | --- | --- | --- |
-| `check` | **PASS** | 2307 tests / 107 suites | `8b1e84209d25` | 1 m 16 s | start 41.8 / med 62.8 / max 86.6 |
-| `harness:ios` | **PASS** (completed: 1 of 32 units re-run, attempt 2) | 15 tests / 1 suites | `8b1e84209d25` (harness:ios digest) | 25.2 s + full run 16 m 52 s | start 5.1 / med 6.2 / max 15.2 |
-| `harness:android` | **PASS** | 686 tests / 32 suites + isolated 6 tests / 3 suites | `8b1e84209d25` (harness:android digest) | 19 m 02 s | start 8.9 / med 8.3 / max 29.3 |
+| `check` | **PASS** | 2311 tests / 108 suites | `2bf55eadb794` | 1 m 08 s | start 74.4 / med 61.7 / max 74.4 |
+| `harness:ios` | **PASS** (completed: 1 of 33 units re-run, attempt 1) | 8 tests / 1 suites | `2bf55eadb794` (harness:ios digest) | 18.4 s + full run 17 m 08 s | start 5.9 / med 6.9 / max 6.9 |
+| `harness:android` | **PASS** | 693 tests / 34 suites + isolated 6 tests / 3 suites | `2bf55eadb794` (harness:android digest) | 18 m 57 s | start 4.9 / med 6.4 / max 12.6 |
 | `real-input:ios` | missing | — | — | — | — |
 | `real-input:android` | missing | — | — | — | — |

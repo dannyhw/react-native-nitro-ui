@@ -1429,20 +1429,18 @@ row, a multi-line editor that saves as you type, and a move-to-folder sheet.
 Every control in it is the library's, so it is the shortest way to see the library
 doing ordinary work, in light and dark appearance.
 
-Two library bugs decide what it can show today:
+What it shows today, from a run of the app on each platform:
 
+- On iOS the app is no longer stuck on the Folders screen: the notes list, its
+  search field and the sort menu in its title bar, and the editor all work in
+  light and dark. A menu in a title bar used to close the app; that is fixed on
+  `main` ([#145](https://github.com/dannyhw/react-native-nitro-ui/issues/145)).
 - On Android every screen works while you are on it — the folders, the notes with
   search and sort, the editor, the sheet, the confirmation. A screen you come back
   to loses everything the library draws: the section headings stay, and the rows,
   the search field and the app-bar buttons are gone and do not come back, so
   continuing means restarting the app
-  ([#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)). In night
-  mode the app bar's own icons are also drawn dark on dark, and are hard to see.
-- On iOS it stops at the Folders screen: opening a folder puts a menu in that
-  screen's title bar, and a menu there closes the app
-  ([#145](https://github.com/dannyhw/react-native-nitro-ui/issues/145)). The
-  Folders screen itself shows the list rows, the long-press menu, the sheet and
-  the delete confirmation.
+  ([#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)).
 
 It lives in this repository and resolves the library from `src/`, so running it
 runs whatever is checked out. It needs a development build, as any app using the

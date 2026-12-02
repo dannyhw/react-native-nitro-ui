@@ -3,7 +3,7 @@
 Found while building `apps/notes`. One entry per defect: what it is, the smallest repro, expected
 against actual, and why it belongs to the library rather than to the app. Each repro is also a
 screen under `apps/notes/app/repro/<slug>.tsx`, reachable from the flask button on the Folders
-screen in a development build. Screenshots stay local and are not committed. Five are filed, three
+screen in a development build. Screenshots stay local and are not committed. Five are filed, two
 of them fixed on `main` and marked as such; the rest is what was ruled out here, so the next person
 does not repeat it.
 
@@ -52,13 +52,19 @@ another controller. Containment now names the nearest controller whose view hold
 (`ios/core/NitroSwiftUIHost.swift:519`), and takes no parent at all where a controller holds its
 content through its children, since adopting a bar item there would read as a push.
 
+**Verified on `main`.** Pushing a screen whose bar holds a `Menu` no longer crashes. The app's own
+notes list — a sort `Menu` and a compose `IconButton` in the bar of a pushed screen, with no repro
+screen involved — pushes, draws both buttons, and opens the menu on iOS 27, where it lands as a
+pull-down with the current sort checked. The same path on a build from before the fix crashed on
+every try; with the fix compiled in it did not crash once, including the Folders → notes → back
+round trip.
+
 ## 2. A screen comes back with its controls blank (Android)
 
 - **Component:** every hosted control — seen on `ListItem`, `SearchField`, `IconButton`, `Menu`
 - **Platform:** Android
 - **Kind:** bug
 - **Filed:** [#148](https://github.com/dannyhw/react-native-nitro-ui/issues/148)
-- **Fixed:** [#151](https://github.com/dannyhw/react-native-nitro-ui/pull/151), on `main`
 
 **Repro.** `apps/notes/app/repro/frozen-a.tsx`: two React Native `Text` lines, a `SearchField`,
 three `ListItem` rows, then a link to a second screen. Push the second screen and pop back.
@@ -86,6 +92,15 @@ so the screen that comes back has a host, a frame and nothing to draw. The host 
 owner it composed under and drops a composition whose owner died
 (`…/NitroComposeHost.kt:398`), which lets the next attach compose the control's current props from
 scratch.
+
+**Retest on `main`.** #151 is in this tree and in the installed build — its Kotlin classes are in
+the APK — and the repro screen still comes back blank: the two React Native `Text` lines and the
+app bar draw, and the `SearchField` and the three `ListItem` rows are missing from the pixels and
+from the accessibility tree, with the space they held empty. The everyday path does the same:
+Folders → a folder → open a note → back leaves the rows, the search field and the bar's Sort and
+New note buttons gone while the app's own "Pinned" and "Notes" headings are still there. One pop
+back to the Folders screen did draw its rows, so #151 changed something here; the screen a note
+returns to is still blank.
 
 ## 3. No way to focus a field when it appears
 
@@ -147,6 +162,10 @@ on those screens — answered for every later button, including one under the ni
 cache belongs to the scheme it was built for now
 (`android/src/main/java/com/margelo/nitro/nitroui/HybridNitroUiIconButton.kt:319`).
 
+**Verified on `main`.** In night mode `nitrouinotes://repro/header-controls` now draws its bar's
+`Menu` and both `IconButton`s in the night scheme's ink, readable against the dark bar, and the
+same buttons in the app's own screens match them.
+
 ## Not library defects
 
 These cost the app time and are recorded so nobody re-investigates them here.
@@ -167,7 +186,14 @@ These cost the app time and are recorded so nobody re-investigates them here.
   Android reports as a spinner; `docs/components/menu.md` ("Accessibility") records that role, and
   the `menu` case of the real-input accessibility suite grades the trigger as one named, tappable
   element. An app that wants its own wording sets `accessibilityLabel`.
-- **Development client overlay:** the Expo development client's floating tools button sits over the
+- **`ListItem`'s label on Android read its slots twice** was the app's own prop, not the row's.
+  A raw `uiautomator dump` of the notes list gives each row `content-desc` equal to exactly the
+  `accessibilityLabel` the app passed, `"Groceries, Olive oil, rye flour, coffee, lemons, feta"`,
+  with `TextView` children `Groceries`, `40m` and the preview underneath it: the library reported
+  the label once, and a reader that also walks the children hears the title and preview a second
+  time. An app's label that repeats its own slots is the half worth removing, so the notes row no
+  longer passes one.
+- **Development client overlay:**- **Development client overlay:** the Expo development client's floating tools button sits over the
   right end of the app bar and swallows header taps. The app indents its own header buttons by
   `paddingEnd: __DEV__ ? 60 : 0` (`apps/notes/src/theme.ts`).
 
@@ -175,10 +201,15 @@ These cost the app time and are recorded so nobody re-investigates them here.
 
 Things that looked like defects and were not pinned down. Each needs one focused session.
 
-- `ListItem`'s accessibility label on Android reads its slots twice: the notes list row reports
-  `"Groceries, Olive oil, rye flour, coffee, lemons, feta, Groceries, 43m, Olive oil, …"`. It may
-  be the reading tool concatenating the row's descendants rather than the row claiming a doubled
-  label; confirm against a raw `uiautomator dump` before filing.
+- iOS lays a screen's own content above the app bar. On the notes list the search row drew under
+  the status bar and the bar drew over the rows; on the editor the body started far below the top
+  of its own box. It is iOS-only — the same screens on Android are inset correctly — and it is not
+  the large title, because the notes list reads correctly under a plain bar and still starts at the
+  top of the screen
+  (`headerLargeTitle: false` for that screen in `apps/notes/app/_layout.tsx`). Only screens whose
+  whole content is a scrolling `Form` are inset, so the app's `SafeAreaProvider`, the stack's
+  content inset and a plain `flex: 1` root need one session each before this is anyone's defect.
+  The notes list keeps the plain bar for now, which is what made it readable enough to walk.
 - `apps/notes/app/repro/context-menu-in-list.tsx`, `context-menu-in-form.tsx` and
   `multi-line-editor.tsx` exist as probes and were not exercised. Long-press rows with a
   `ContextMenu` work on Android in the real screens (Pin / Move / Delete all reach their actions).
