@@ -8,6 +8,24 @@ out of the release notes contributors record with `bun run changeset`, grouped
 under the bump each change asked for: `### Major Changes`, `### Minor Changes`,
 `### Patch Changes`.
 
+## 0.9.4
+
+### Patch Changes
+
+- Android: controls on a react-native-screens native-stack screen are drawn again when you pop back to
+  it. The previous fix covered a screen whose new owner was already running; on a real pop the controls
+  re-attach before that, and stayed blank.
+- Android: controls on a react-native-screens native-stack screen are drawn again when you go back to
+  it. Pushing another screen used to leave every control on the covered screen blank, untappable and
+  missing from the accessibility tree until the screen was remounted.
+- cfa5dd0: `IconButton`: on Android a `standard` (the default) or `outlined` icon button now draws its glyph,
+  and an outlined one its ring, in Material's icon-button colour for the current scheme
+  (`onSurfaceVariant`). It drew them black in both modes, so they could not be seen in dark mode.
+  `filled`, `tonal` and a `tintColor` are unchanged.
+- iOS: a `Menu`, `Picker`, `DatePicker` or `ButtonGroup` in a react-native-screens or expo-router
+  `headerLeft` or `headerRight` mounts, draws and opens there. It used to crash the app with an
+  Objective-C exception as soon as it entered the navigation bar.
+
 ## 0.9.3
 
 ### Patch Changes
